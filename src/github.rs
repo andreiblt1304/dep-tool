@@ -28,7 +28,7 @@ impl GhResource {
 }
 
 #[derive(Deserialize, Debug)]
-pub struct TagsData {
+pub struct TagData {
     pub name: String,
     zipball_url: String,
     tarball_url: String,
@@ -46,7 +46,7 @@ pub async fn fetch_tags(
     client: &reqwest::Client,
     secret: String,
     repo_url: &str,
-) -> AppResult<Vec<TagsData>> {
+) -> AppResult<Vec<TagData>> {
     let url = format!("{}{}{}", GH_BASE_URL, repo_url, GhResource::Tags.as_str());
     let (gh_header_key, gh_header_val) = GH_HEADER;
     let mut header_map = HeaderMap::new();
@@ -63,7 +63,7 @@ pub async fn fetch_tags(
         .map_err(|e| AppError::new(e.to_string()))?;
 
     response
-        .json::<Vec<TagsData>>()
+        .json::<Vec<TagData>>()
         .await
         .map_err(|e| AppError::new(e.to_string()))
 }

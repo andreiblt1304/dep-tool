@@ -27,7 +27,5 @@ async fn main() -> AppResult<()> {
     let gh_secret = get_gh_secret(&state).await?;
     let tags = fetch_tags(&state.client, gh_secret, REACT_BASE_URL).await?;
 
-    println!("{:?}", tags);
-
     Ok(())
 }
