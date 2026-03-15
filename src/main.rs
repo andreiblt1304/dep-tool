@@ -1,5 +1,8 @@
 use dep_tool::{
-    config::AppConfig, error::AppResult, github::tag::fetch_tags, state::AppState,
+    config::AppConfig,
+    error::AppResult,
+    github::{release::fetch_releases, tag::fetch_tags},
+    state::AppState,
     vault::get_gh_secret,
 };
 
@@ -12,7 +15,8 @@ async fn main() -> AppResult<()> {
     let client = reqwest::Client::new();
     let state = AppState::new(client, config.vault_addr, config.vault_token);
     let gh_secret = get_gh_secret(&state).await?;
-    let _tags = fetch_tags(&state.client, gh_secret, REACT_BASE_URL).await?;
+    let _tags = fetch_tags(&state.client, &gh_secret, REACT_BASE_URL).await?;
+    let _releases = fetch_releases(&state.client, &gh_secret, REACT_BASE_URL).await?;
 
     Ok(())
 }
