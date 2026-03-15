@@ -1,5 +1,6 @@
 use dep_tool::{
-    config::AppConfig, error::AppResult, github::fetch_tags, state::AppState, vault::get_gh_secret,
+    config::AppConfig, error::AppResult, github::tag::fetch_tags, state::AppState,
+    vault::get_gh_secret,
 };
 
 const _REACT_URL: &str = "https://registry.npmjs.org/react";
