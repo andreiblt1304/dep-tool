@@ -71,13 +71,15 @@ pub async fn compare_releases(v1: &str, v2: &str, releases: &[ReleaseData]) -> A
                 ));
             }
             if date_one == date_two {
-                return Err(AppError::new("Equal releases provided"));
+                return Err(AppError::new("Same releases provided"));
             }
 
             let mut res = String::new();
-            releases[idx_two..idx_one]
-                .iter()
-                .for_each(|r| res = res.clone().add(&r.body));
+            releases[idx_two..idx_one].iter().for_each(|r| {
+                res = res.clone().add(&r.tag_name);
+                res.push('\n');
+                res = res.clone().add(&r.body);
+            });
 
             Ok(res)
         }
