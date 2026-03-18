@@ -1,6 +1,6 @@
 use std::ops::Add;
 
-use chrono::{DateTime, Local};
+use chrono::DateTime;
 use serde::Deserialize;
 
 use crate::{
@@ -8,13 +8,13 @@ use crate::{
     github::{GH_BASE_URL, GhResource, build_request},
 };
 
-#[derive(Deserialize, Debug)]
+#[derive(Deserialize, Debug, Default)]
 pub struct ReleaseData {
     url: String,
     html_url: String,
     id: u64,
     author: Author,
-    tag_name: String,
+    version: String,
     target_commitish: String,
     name: String,
     published_at: String, // serde with flag
@@ -23,7 +23,7 @@ pub struct ReleaseData {
     body: String,
 }
 
-#[derive(Deserialize, Debug)]
+#[derive(Deserialize, Debug, Default)]
 pub struct Author {
     id: u64,
     url: String,
@@ -52,9 +52,10 @@ pub async fn fetch_releases(
         .map_err(|e| AppError::new(format!("Error at parsing to response type: {}", e)))
 }
 
+// TODO: compile time checking for versions
 pub async fn compare_releases(v1: &str, v2: &str, releases: &[ReleaseData]) -> AppResult<String> {
-    let release_one = releases.iter().enumerate().find(|(_, r)| r.tag_name == v1);
-    let release_two = releases.iter().enumerate().find(|(_, r)| r.tag_name == v2);
+    let release_one = releases.iter().enumerate().find(|(_, r)| r.version == v1);
+    let release_two = releases.iter().enumerate().find(|(_, r)| r.version == v2);
 
     match (release_one, release_two) {
         (Some(one), Some(two)) => {
@@ -76,7 +77,7 @@ pub async fn compare_releases(v1: &str, v2: &str, releases: &[ReleaseData]) -> A
 
             let mut res = String::new();
             releases[idx_two..idx_one].iter().for_each(|r| {
-                res = res.clone().add(&r.tag_name);
+                res = res.clone().add(&r.version);
                 res.push('\n');
                 res = res.clone().add(&r.body);
             });
@@ -84,5 +85,34 @@ pub async fn compare_releases(v1: &str, v2: &str, releases: &[ReleaseData]) -> A
             Ok(res)
         }
         _ => Err(AppError::new("releases not found")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn test_compare_releases_wrong_order() {
+        let v1 = ReleaseData {
+            version: "v1".to_string(),
+            published_at: "2020-02-26T20:39:13Z".to_string(),
+            ..Default::default()
+        };
+        let v2 = ReleaseData {
+            version: "v2".to_string(),
+            published_at: "2020-02-27T20:39:13Z".to_string(),
+            ..Default::default()
+        };
+
+        let res = compare_releases(&v2.version.clone(), &v1.version.clone(), &[v2, v1]).await;
+
+        match res {
+            Err(e) => assert_eq!(
+                e,
+                AppError::new("First release was published after the second")
+            ),
+            _ => panic!("Test should've failed"),
+        }
     }
 }
