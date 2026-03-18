@@ -1,6 +1,6 @@
 pub type AppResult<T> = Result<T, AppError>;
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AppError {
     message: String,
 }
