@@ -75,12 +75,7 @@ pub async fn compare_releases(v1: &str, v2: &str, releases: &[ReleaseData]) -> A
                 return Err(AppError::new("Same releases provided"));
             }
 
-            let mut res = String::new();
-            releases[idx_two..idx_one].iter().for_each(|r| {
-                res = res.clone().add(&r.version);
-                res.push('\n');
-                res = res.clone().add(&r.body);
-            });
+            let res = concat_bodies(idx_one, idx_two, releases);
 
             Ok(res)
         }
@@ -88,12 +83,22 @@ pub async fn compare_releases(v1: &str, v2: &str, releases: &[ReleaseData]) -> A
     }
 }
 
+fn concat_bodies(idx_one: usize, idx_two: usize, releases: &[ReleaseData]) -> String {
+    let mut res = String::new();
+    releases[idx_one..idx_two].iter().for_each(|r| {
+        res = res.clone().add(&r.version);
+        res.push('\n');
+        res = res.clone().add(&r.body);
+    });
+
+    res
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    #[tokio::test]
-    async fn test_compare_releases_wrong_order() {
+    fn get_mock_releases() -> Vec<ReleaseData> {
         let v1 = ReleaseData {
             version: "v1".to_string(),
             published_at: "2020-02-26T20:39:13Z".to_string(),
@@ -105,7 +110,18 @@ mod tests {
             ..Default::default()
         };
 
-        let res = compare_releases(&v2.version.clone(), &v1.version.clone(), &[v2, v1]).await;
+        vec![v1, v2]
+    }
+
+    #[tokio::test]
+    async fn test_compare_releases_wrong_order() {
+        let releases = get_mock_releases();
+        let res = compare_releases(
+            &releases[1].version.clone(),
+            &releases[0].version.clone(),
+            &releases,
+        )
+        .await;
 
         match res {
             Err(e) => assert_eq!(
@@ -113,6 +129,40 @@ mod tests {
                 AppError::new("First release was published after the second")
             ),
             _ => panic!("Test should've failed"),
+        }
+    }
+
+    #[tokio::test]
+    async fn test_compare_releases_same_release() {
+        let releases = get_mock_releases();
+        let res = compare_releases(
+            &releases[0].version.clone(),
+            &releases[0].version.clone(),
+            &releases,
+        )
+        .await;
+
+        match res {
+            Err(e) => assert_eq!(e, AppError::new("Same releases provided")),
+            _ => panic!("Test should've failed"),
+        }
+    }
+
+    #[tokio::test]
+    async fn test_compare_releases_ok() {
+        let releases = get_mock_releases();
+        let res = compare_releases(
+            &releases[0].version.clone(),
+            &releases[1].version.clone(),
+            &releases,
+        )
+        .await;
+
+        let expected = concat_bodies(0, 1, &releases);
+
+        match res {
+            Ok(v) => assert_eq!(v, expected),
+            _ => panic!("Test should've passed"),
         }
     }
 }
