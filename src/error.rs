@@ -1,3 +1,5 @@
+use std::fmt::{self, Display};
+
 pub type AppResult<T> = Result<T, AppError>;
 
 #[derive(Debug, PartialEq)]
@@ -10,5 +12,11 @@ impl AppError {
         Self {
             message: message.into(),
         }
+    }
+}
+
+impl Display for AppError {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "{}", self.message)
     }
 }
