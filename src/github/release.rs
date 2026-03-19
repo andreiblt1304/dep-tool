@@ -1,4 +1,4 @@
-use std::{ops::Add, str::FromStr};
+use std::{error::Error, ops::Add, str::FromStr};
 
 use chrono::DateTime;
 use serde::Deserialize;
@@ -9,6 +9,23 @@ use crate::{
 };
 
 #[derive(Deserialize, Debug, Default)]
+pub struct ReleaseResponse {
+    url: String,
+    html_url: String,
+    id: u64,
+    author: Author,
+    #[serde(rename(deserialize = "tag_name"))]
+    version: String,
+    target_commitish: String,
+    name: String,
+    published_at: String, // serde with flag
+    tarball_url: String,
+    zipball_url: String,
+    body: String,
+}
+
+#[derive(Deserialize, Debug, Default)]
+#[serde(try_from = "ReleaseResponse")]
 pub struct ReleaseData {
     url: String,
     html_url: String,
@@ -23,6 +40,28 @@ pub struct ReleaseData {
     body: String,
 }
 
+impl TryFrom<ReleaseResponse> for ReleaseData {
+    type Error = AppError;
+
+    fn try_from(r: ReleaseResponse) -> Result<Self, AppError> {
+        let version = Version::from_str(&r.version.as_str())
+            .map_err(|_| AppError::new("Invalid tag version"))?;
+        Ok(Self {
+            url: r.url,
+            html_url: r.html_url,
+            id: r.id,
+            author: r.author,
+            version,
+            target_commitish: r.target_commitish,
+            name: r.name,
+            published_at: r.published_at,
+            tarball_url: r.tarball_url,
+            zipball_url: r.zipball_url,
+            body: r.body,
+        })
+    }
+}
+
 #[derive(Deserialize, Debug, Default, PartialEq, Clone)]
 pub struct Version {
     major: u32,
@@ -31,28 +70,47 @@ pub struct Version {
 }
 
 impl FromStr for Version {
-    type Err = ();
+    type Err = String;
 
     fn from_str(v: &str) -> Result<Self, Self::Err> {
-        let chars = v.chars().filter(|c| c.is_numeric()).collect::<Vec<char>>();
+        let split = v.split('.').collect::<Vec<&str>>();
 
-        if chars.len() != 3 {
-            return Err(());
-        }
+        let (major, minor, patch) =
+            parse_releases(split).map_err(|_| "Error at parsing releases")?;
 
-        let major = chars[0].to_digit(10);
-        let minor = chars[1].to_digit(10);
-        let patch = chars[2].to_digit(10);
-
-        match (major, minor, patch) {
-            (Some(major), Some(minor), Some(patch)) => Ok(Self {
-                major,
-                minor,
-                patch,
-            }),
-            _ => Err(()),
-        }
+        Ok(Self {
+            major,
+            minor,
+            patch,
+        })
     }
+}
+
+fn parse_releases(split: Vec<&str>) -> Result<(u32, u32, u32), String> {
+    let major = match split.first() {
+        Some(v) => v.chars().filter(|c| c.is_numeric()).collect::<String>(),
+        None => return Err("Missing major release".to_string()),
+    };
+    let minor = match split.get(1) {
+        Some(v) => v.chars().filter(|c| c.is_numeric()).collect::<String>(),
+        None => return Err("Missing minor release".to_string()),
+    };
+    let patch = match split.last() {
+        Some(v) => v.chars().filter(|c| c.is_numeric()).collect::<String>(),
+        None => return Err("Missing patch release".to_string()),
+    };
+
+    let major = major
+        .parse::<u32>()
+        .map_err(|_| "Major release not valid number")?;
+    let minor = minor
+        .parse::<u32>()
+        .map_err(|_| "Major release not valid number")?;
+    let patch = patch
+        .parse::<u32>()
+        .map_err(|_| "Major release not valid number")?;
+
+    Ok((major, minor, patch))
 }
 
 #[derive(Deserialize, Debug, Default)]
@@ -78,10 +136,12 @@ pub async fn fetch_releases(
         .await
         .map_err(|e| AppError::new(e.to_string()))?;
 
-    response
-        .json::<Vec<ReleaseData>>()
-        .await
-        .map_err(|e| AppError::new(format!("Error at parsing to response type: {}", e)))
+    response.json::<Vec<ReleaseData>>().await.map_err(|e| {
+        AppError::new(format!(
+            "Error at parsing to response type: {:?}",
+            e.source()
+        ))
+    })
 }
 
 pub async fn compare_releases(
@@ -131,6 +191,46 @@ fn concat_bodies(idx_one: usize, idx_two: usize, releases: &[ReleaseData]) -> St
     });
 
     res
+}
+
+#[cfg(test)]
+mod fetch_releases_tests {
+    use crate::{github::release::fetch_releases, vault::get_gh_secret};
+
+    use super::*;
+
+    fn mock_release_responses() -> Vec<ReleaseResponse> {
+        vec![
+            ReleaseResponse {
+                version: "v1.0.0".to_string(),
+                ..Default::default()
+            },
+            ReleaseResponse {
+                version: "v2.0.0.".to_string(),
+                ..Default::default()
+            },
+        ]
+    }
+
+    // #[test]
+    // fn fetch_releases() {
+    //     use super::*;
+    //     const REACT_BASE_URL: &str = "/repos/facebook/react";
+
+    //     let client = reqwest::Client::new();
+    //     let secrets = get_gh_secret(state)
+
+    //     let releases = fetch_releases(&client, secret, REACT_BASE_URL);
+
+    //     assert_eq!(
+    //         version,
+    //         Ok(Version {
+    //             major: 1,
+    //             minor: 2,
+    //             patch: 3
+    //         })
+    //     );
+    // }
 }
 
 #[cfg(test)]
