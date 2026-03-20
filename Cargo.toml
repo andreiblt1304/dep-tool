@@ -1,3 +1,3 @@
 [workspace]
-members = ["services/api", "services/db"]
+members = ["services/api", "services/db", "services/vault"]
 resolver = "3"
