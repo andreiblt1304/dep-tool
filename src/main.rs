@@ -3,6 +3,10 @@ use dep_tool::{
     cli::Cli,
     config::AppConfig,
     error::{AppError, AppResult},
+    github::{
+        release::{compare_releases, fetch_releases},
+        tag::fetch_tags,
+    },
     state::AppState,
     vault::get_gh_secret,
 };
@@ -20,7 +24,7 @@ async fn main() -> AppResult<()> {
     let state = AppState::new(client, config.vault_addr, config.vault_token);
     let gh_secret = get_gh_secret(&state).await?;
     info!("setup completed");
-    let toml = std::fs::read_to_string("../Cargo.toml")
+    let toml = std::fs::read_to_string("Cargo.toml")
         .map_err(|e| AppError::new(format!("Did not find Cargo.toml file, {}", e)))?;
 
     for line in toml.lines() {
@@ -29,10 +33,11 @@ async fn main() -> AppResult<()> {
         }
     }
 
-    // let _tags = fetch_tags(&state.client, &gh_secret, REACT_BASE_URL).await?;
-    // let releases = fetch_releases(&state.client, &gh_secret, REACT_BASE_URL).await?;
+    let _tags = fetch_tags(&state.client, &gh_secret, REACT_BASE_URL).await?;
+    let releases = fetch_releases(&state.client, &gh_secret, REACT_BASE_URL).await?;
     // let res = compare_releases(&cli.first_param, &cli.second_param, &releases).await?;
-    // println!("{res}"); --> Use BuffWriter()
+    // println!("{res}");
+    //--> Use BuffWriter()
 
     Ok(())
 }
