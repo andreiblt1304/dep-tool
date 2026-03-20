@@ -194,46 +194,6 @@ fn concat_bodies(idx_one: usize, idx_two: usize, releases: &[ReleaseData]) -> St
 }
 
 #[cfg(test)]
-mod fetch_releases_tests {
-    use crate::{github::release::fetch_releases, vault::get_gh_secret};
-
-    use super::*;
-
-    fn mock_release_responses() -> Vec<ReleaseResponse> {
-        vec![
-            ReleaseResponse {
-                version: "v1.0.0".to_string(),
-                ..Default::default()
-            },
-            ReleaseResponse {
-                version: "v2.0.0.".to_string(),
-                ..Default::default()
-            },
-        ]
-    }
-
-    // #[test]
-    // fn fetch_releases() {
-    //     use super::*;
-    //     const REACT_BASE_URL: &str = "/repos/facebook/react";
-
-    //     let client = reqwest::Client::new();
-    //     let secrets = get_gh_secret(state)
-
-    //     let releases = fetch_releases(&client, secret, REACT_BASE_URL);
-
-    //     assert_eq!(
-    //         version,
-    //         Ok(Version {
-    //             major: 1,
-    //             minor: 2,
-    //             patch: 3
-    //         })
-    //     );
-    // }
-}
-
-#[cfg(test)]
 mod version_tests {
     use super::*;
 
