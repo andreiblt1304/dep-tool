@@ -8,7 +8,7 @@ use crate::{
 };
 
 pub const DEFAULT_VAULT_ADDR: &str = "http://127.0.0.1:8200";
-pub const VAULT_OPENAI_PATH: &str = "/v1/secret/data/github";
+pub const VAULT_GH_PATH: &str = "/v1/secret/data/github";
 pub const VAULT_KEY_VAR: &str = "VAULT_TOKEN";
 const GH_SECRET: &str = "GH_API";
 
@@ -23,7 +23,7 @@ pub struct VaultResponse {
 }
 
 async fn fetch_gh_api_key(state: &AppState) -> AppResult<VaultData> {
-    let url = format!("{}{}", DEFAULT_VAULT_ADDR, VAULT_OPENAI_PATH);
+    let url = format!("{}{}", DEFAULT_VAULT_ADDR, VAULT_GH_PATH);
     let response = state
         .client
         .get(url)
