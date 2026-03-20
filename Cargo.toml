@@ -1,7 +1,3 @@
-[package]
-name = "dep-tool"
-version = "0.1.0"
-edition = "2024"
-
 [workspace]
-members = ["services/db", "services/api"]
+members = ["services/api", "services/db"]
+resolver = "3"
