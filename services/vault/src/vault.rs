@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use serde::Deserialize;
 
 use crate::{
-    error::{TetsError, VaultResult},
+    error::{VaultError, VaultResult},
     state::VaultState,
 };
 
