@@ -1,0 +1,17 @@
+syntax = "proto3";
+
+package dbwriter;
+
+service DbWriter {
+  rpc Write(Release) returns (Receit) {}
+}
+
+message Release {
+  string version = 1;
+  string date = 2;
+  string notes = 3;
+}
+
+message Receit {
+  bool ok = 1;
+}
