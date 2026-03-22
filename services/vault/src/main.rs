@@ -1,8 +1,4 @@
-use vault::{
-    config::VaultConfig,
-    error::{VaultError, VaultResult},
-    state::VaultState,
-};
+use vault::{config::VaultConfig, error::VaultResult, state::VaultState};
 
 #[tokio::main]
 async fn main() -> VaultResult<()> {
