@@ -1,11 +1,8 @@
 use api::{
-    cli::{self, Cli},
+    cli::Cli,
     config::AppConfig,
-    error::{AppError, AppResult},
-    github::{
-        release::{compare_releases, fetch_releases},
-        tag::fetch_tags,
-    },
+    error::AppResult,
+    github::release::{compare_releases, fetch_releases},
     state::AppState,
     vault::get_gh_secret,
 };
