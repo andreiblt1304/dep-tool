@@ -1,4 +1,4 @@
-use tokio_postgres::{Error, NoTls, types::Type};
+use tokio_postgres::{Error, NoTls};
 
 #[tokio::main]
 async fn main() -> Result<(), Error> {
@@ -11,52 +11,30 @@ async fn main() -> Result<(), Error> {
         }
     });
 
-    let create_relases = client.prepare(
-            "CREATE TABLE Releases (Id int PRIMARY KEY, Version varchar(255) NOT NULL, Date varchar(255) NOT NULL, Body varchar(255))").await?;
+    let create_query = "CREATE TABLE IF NOT EXISTS releases (
+      id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+      version TEXT NOT NULL,
+      date TEXT NOT NULL,
+      body TEXT NOT NULL
+  )";
+    client.batch_execute(create_query).await?;
 
-    match client.query(&create_relases, &[]).await {
-        Ok(v) => println!("Got res {:?}", v),
-        Err(e) => println!("Got err {}", e.as_db_error().unwrap()),
-    };
-
-    let rows = match client.prepare("SELECT * FROM Releases").await {
-        Ok(v) => v,
-        Err(e) => return Err(e),
-    };
-
-    let rows_insert = match client
-        .prepare(
-            format!(
-                "INSERT INTO Releases VALUES ({}, {}, {}, {})",
-                1, "v0.0.1", "12-04-2021", "Test",
-            )
-            .as_str(),
-        )
-        .await
-    {
-        Ok(v) => v,
-        Err(e) => return Err(e),
-    };
-
-    let params = [
-        ("1", Type::TEXT),
-        ("v0.0.1", Type::TEXT),
-        ("12-04-2021", Type::TEXT),
-        ("Test", Type::TEXT),
-    ];
-
-    //let insert =
-    //            "INSERT INTO Releases VALUES ({}, {}, {}, {})",
-    //            1, "v0.0.1", "12-04-2021", "Test";
-
-    let res = client
-        .query(
-            "INSERT INTO Release ($1::TEXT, $2::TEXT, $3::TEXT, $4::TEXT)",
-            &[&"1", &"v0.0.1", &"12-04-2021", &"test"],
-        )
+    let params: &[&(dyn tokio_postgres::types::ToSql + Sync)] =
+        &[&"v2.0.0", &"02-01-2024", &"Test body 2"];
+    let insert_statement = client
+        .prepare("INSERT INTO Releases (version, date, body) VALUES($1, $2, $3)")
         .await?;
+    //client.query(&insert_statement, params).await?;
 
-    println!("{:?}", res);
+    let query_res = client.query("SELECT * FROM Releases", &[]).await?;
+    for row in query_res {
+        let id: i64 = row.get("id");
+        let version: String = row.get("version");
+        let date: String = row.get("date");
+        let body: String = row.get("body");
+
+        println!("id={id} | version={version} | date={date} | body={body}");
+    }
 
     Ok(())
 }
