@@ -1,4 +1,4 @@
-use tokio_postgres::{Error, NoTls};
+use tokio_postgres::{Error, NoTls, types::Type};
 
 #[tokio::main]
 async fn main() -> Result<(), Error> {
@@ -11,12 +11,52 @@ async fn main() -> Result<(), Error> {
         }
     });
 
-    // Now we can execute a simple statement that just returns its parameter.
-    let rows = client.query("SELECT $1::TEXT", &[&"hello world"]).await?;
+    let create_relases = client.prepare(
+            "CREATE TABLE Releases (Id int PRIMARY KEY, Version varchar(255) NOT NULL, Date varchar(255) NOT NULL, Body varchar(255))").await?;
 
-    // And then check that we got back the same string we sent over.
-    let value: &str = rows[0].get(0);
-    assert_eq!(value, "hello world");
+    match client.query(&create_relases, &[]).await {
+        Ok(v) => println!("Got res {:?}", v),
+        Err(e) => println!("Got err {}", e.as_db_error().unwrap()),
+    };
+
+    let rows = match client.prepare("SELECT * FROM Releases").await {
+        Ok(v) => v,
+        Err(e) => return Err(e),
+    };
+
+    let rows_insert = match client
+        .prepare(
+            format!(
+                "INSERT INTO Releases VALUES ({}, {}, {}, {})",
+                1, "v0.0.1", "12-04-2021", "Test",
+            )
+            .as_str(),
+        )
+        .await
+    {
+        Ok(v) => v,
+        Err(e) => return Err(e),
+    };
+
+    let params = [
+        ("1", Type::TEXT),
+        ("v0.0.1", Type::TEXT),
+        ("12-04-2021", Type::TEXT),
+        ("Test", Type::TEXT),
+    ];
+
+    //let insert =
+    //            "INSERT INTO Releases VALUES ({}, {}, {}, {})",
+    //            1, "v0.0.1", "12-04-2021", "Test";
+
+    let res = client
+        .query(
+            "INSERT INTO Release ($1::TEXT, $2::TEXT, $3::TEXT, $4::TEXT)",
+            &[&"1", &"v0.0.1", &"12-04-2021", &"test"],
+        )
+        .await?;
+
+    println!("{:?}", res);
 
     Ok(())
 }
