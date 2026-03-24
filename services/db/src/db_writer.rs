@@ -1,9 +1,8 @@
 use std::sync::Arc;
 
+use protos::dbwriter::Release;
 use tokio::sync::Mutex;
 use tokio_postgres::{Client, types::ToSql};
-
-use crate::writer_service::writer::Release;
 
 pub struct Writer {
     client: Arc<tokio::sync::Mutex<tokio_postgres::Client>>,

@@ -109,6 +109,7 @@ dependencies = [
  "clap",
  "env_logger",
  "log",
+ "protos",
  "reqwest",
  "serde",
  "serde_json",
@@ -432,6 +433,7 @@ name = "db"
 version = "0.1.0"
 dependencies = [
  "prost",
+ "protos",
  "tokio",
  "tokio-postgres",
  "tonic",
@@ -1423,6 +1425,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8991c4cbdb8bc5b11f0b074ffe286c30e523de90fee5ba8132f1399f23cb3dd7"
 dependencies = [
  "prost",
+]
+
+[[package]]
+name = "protos"
+version = "0.1.0"
+dependencies = [
+ "prost",
+ "tonic",
+ "tonic-build",
+ "tonic-prost",
+ "tonic-prost-build",
 ]
 
 [[package]]

@@ -1,17 +1,11 @@
 use std::sync::Arc;
 
+use protos::dbwriter::{Receit, Release, db_writer_server::DbWriter};
 use tokio::sync::Mutex;
 use tokio_postgres::NoTls;
 use tonic::Status;
 
-use crate::{
-    db_writer::Writer,
-    writer_service::writer::{Receit, Release, db_writer_server::DbWriter},
-};
-
-pub mod writer {
-    tonic::include_proto!("dbwriter");
-}
+use crate::db_writer::Writer;
 
 pub struct WriterService {
     client: Arc<tokio::sync::Mutex<tokio_postgres::Client>>,
