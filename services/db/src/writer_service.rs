@@ -8,6 +8,7 @@ use crate::{
     db_writer::Writer,
     writer_service::writer::{Receit, Release, db_writer_server::DbWriter},
 };
+
 pub mod writer {
     tonic::include_proto!("dbwriter");
 }
