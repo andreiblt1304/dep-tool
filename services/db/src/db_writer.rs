@@ -64,8 +64,8 @@ pub fn parse_params(releases: Vec<Release>) -> (Vec<String>, Vec<String>) {
 mod tests {
     use super::*;
 
-    #[tokio::test]
-    async fn test_mapping() {
+    #[test]
+    fn test_mapping() {
         let releases_1 = Release {
             version: "v1.0.0".to_string(),
             date: "12-01-2022".to_string(),
@@ -81,9 +81,20 @@ mod tests {
         let releases = vec![releases_1, releases_2];
         let (params, indexes) = parse_params(releases);
 
-        println!("Params: {:?}", params);
-        println!("Indexes: {:?}", indexes);
-
-        panic!()
+        assert_eq!(
+            params,
+            vec![
+                "v1.0.0".to_string(),
+                "12-01-2022".to_string(),
+                "Test1".to_string(),
+                "v2.0.0".to_string(),
+                "13-01-2022".to_string(),
+                "Test2".to_string(),
+            ]
+        );
+        assert_eq!(
+            indexes,
+            vec!["($1, $2, $3)".to_string(), "($4, $5, $6)".to_string(),]
+        );
     }
 }
