@@ -38,7 +38,7 @@ impl DbWriter for WriterService {
         let mut writer = Writer::new(self.client.clone());
         let res = match writer.db_write(vec![releases]).await {
             Ok(v) => v,
-            Err(e) => return Err(Status::new(tonic::Code::Internal, "Err at writing in DB")),
+            Err(e) => return Err(Status::new(tonic::Code::Internal, e)),
         };
 
         let response = Receit { ok: true };

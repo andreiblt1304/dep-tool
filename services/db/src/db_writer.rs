@@ -16,7 +16,7 @@ impl Writer {
     pub async fn db_write(
         &mut self,
         releases: Vec<Release>,
-    ) -> Result<Vec<tokio_postgres::Row>, tokio_postgres::Error> {
+    ) -> Result<Vec<tokio_postgres::Row>, String> {
         let guard = self.client.lock().await;
         let mut query = "INSERT INTO Releases (version, date, body) VALUES ".to_string();
 
@@ -26,12 +26,15 @@ impl Writer {
             query = query.to_string() + &idxs;
         }
 
-        let statement = guard.prepare(&query).await?;
+        let statement = guard.prepare(&query).await.map_err(|e| e.to_string())?;
 
         let params: Vec<&(dyn ToSql + Sync)> =
             params.iter().map(|e| e as &(dyn ToSql + Sync)).collect();
 
-        guard.query(&statement, &params).await
+        guard
+            .query(&statement, &params)
+            .await
+            .map_err(|e| e.to_string())
     }
 }
 
@@ -41,8 +44,9 @@ pub fn parse_params(releases: Vec<Release>) -> (Vec<String>, Vec<String>) {
     let mut last_idx = 1;
 
     for release in releases {
-        let parsed = format!("({}, {}, {})", release.version, release.date, release.notes);
-        params.push(parsed);
+        params.push(release.version);
+        params.push(release.date);
+        params.push(release.notes);
         indexes.push(format!(
             "(${}, ${}, ${})",
             last_idx,

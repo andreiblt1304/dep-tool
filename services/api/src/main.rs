@@ -13,7 +13,7 @@ async fn main() -> AppResult<()> {
     let state = AppState::new(client, config.vault_addr.clone(), config.vault_token);
     let gh_secret = get_gh_secret(&state).await?;
 
-    let addr = "[::1]:50051";
+    let addr = "http://127.0.0.1:50051";
     let mut writer_client = DbWriterClient::connect(addr).await.unwrap();
 
     println!("Connected to grpc");
