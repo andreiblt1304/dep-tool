@@ -28,7 +28,7 @@ impl AppConfig {
 }
 
 fn load_dotenv() {
-    if let Ok(content) = fs::read_to_string(".env") {
+    if let Ok(content) = fs::read_to_string("../../.env") {
         for line in content.lines() {
             let line = line.trim();
             if line.is_empty() || line.starts_with('#') {

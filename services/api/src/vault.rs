@@ -6,8 +6,8 @@ use crate::{
     state::AppState,
 };
 
-pub const VAULT_GH_PATH: &str = "/v1/secret/data/github";
-const GH_SECRET: &str = "GH_API";
+pub const VAULT_GH_PATH: &str = "/v1/secret/data/deptool";
+const GH_SECRET: &str = "gh";
 
 #[derive(Deserialize, Debug)]
 pub struct VaultData {
