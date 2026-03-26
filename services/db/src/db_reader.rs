@@ -95,13 +95,19 @@ mod tests {
     }
 
     #[test]
-    fn build_batch_query_creates_one_select_per_version() {
+    fn build_batch_query_uses_single_select_for_one_version() {
+        let query = build_batch_query("v1.0.0").unwrap();
+
+        assert_eq!(query, "SELECT * FROM Releases WHERE version = 'v1.0.0'");
+    }
+
+    #[test]
+    fn build_batch_query_joins_multiple_versions_with_or() {
         let query = build_batch_query("v1.0.0;v2.0.0").unwrap();
 
         assert_eq!(
             query,
-            "SELECT * FROM Statement WHERE Version = v1.0.0;\
-SELECT * FROM Statement WHERE Version = v2.0.0"
+            "SELECT * FROM Releases WHERE version = 'v1.0.0' OR version = 'v2.0.0';"
         );
     }
 }
