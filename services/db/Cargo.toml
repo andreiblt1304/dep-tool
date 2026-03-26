@@ -11,6 +11,7 @@ tokio-postgres = {version = "0.7.16", features = ["array-impls"]}
 tonic = "0.14.5"
 tonic-build = "0.14.5"
 tonic-prost = "0.14.5"
+tokio-stream = "0.1.18"
 
 [build-dependencies]
 tonic-prost-build = "0.14.5"

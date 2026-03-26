@@ -1,0 +1,22 @@
+syntax = "proto3";
+
+package dbreader;
+
+service DbReader {
+  rpc ReadOne(Version) returns (Release) {}
+  rpc ReadStream(Versions) returns (stream Release) {}
+}
+
+message Version {
+  string number = 1;
+}
+
+message Versions {
+  string numbers = 1;
+}
+
+message Release {
+  string version = 1;
+  string date = 2;
+  string notes = 3;
+}

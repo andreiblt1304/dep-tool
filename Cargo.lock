@@ -436,6 +436,7 @@ dependencies = [
  "protos",
  "tokio",
  "tokio-postgres",
+ "tokio-stream",
  "tonic",
  "tonic-build",
  "tonic-prost",
