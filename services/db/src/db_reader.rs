@@ -17,8 +17,6 @@ impl Reader {
         let guard = self.client.lock().await;
         let joined = build_batch_query(&query)?;
 
-        println!("{joined}");
-
         let mut it = pin!(
             guard
                 .query_typed_raw::<String, Vec<(String, Type)>>(&joined, vec![])

@@ -1,8 +1,4 @@
-use api::{
-    cli::Cli, config::AppConfig, error::AppResult, github::release::Version, state::AppState,
-    vault::get_gh_secret,
-};
-use axum::http::response;
+use api::{config::AppConfig, error::AppResult, state::AppState, vault::get_gh_secret};
 use protos::{
     dbreader::db_reader_client::DbReaderClient,
     dbwriter::{Release, db_writer_client::DbWriterClient},
