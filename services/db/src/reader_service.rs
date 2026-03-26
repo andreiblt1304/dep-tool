@@ -1,10 +1,12 @@
 use protos::dbreader::{self, db_reader_server::DbReader};
 use std::sync::Arc;
 use tokio_stream::wrappers::ReceiverStream;
-use tonic::Status;
+use tonic::{Response, Status};
 
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, mpsc};
 use tokio_postgres::NoTls;
+
+use crate::db_reader::Reader;
 
 pub struct ReaderService {
     client: Arc<Mutex<tokio_postgres::Client>>,
@@ -35,13 +37,37 @@ impl DbReader for ReaderService {
         &self,
         request: tonic::Request<dbreader::Version>,
     ) -> Result<tonic::Response<dbreader::Release>, Status> {
-        todo!()
+        println!("Got Read request");
+        let mut reader = Reader::new(self.client.clone());
+        let res = match reader.db_read(request.into_inner().number).await {
+            Ok(v) => v,
+            Err(e) => return Err(Status::new(tonic::Code::Internal, e)),
+        };
+
+        Ok(res.first().cloned().unwrap().into())
     }
 
     async fn read_stream(
         &self,
         request: tonic::Request<dbreader::Versions>,
-    ) -> std::result::Result<tonic::Response<Self::ReadStreamStream>, tonic::Status> {
-        todo!()
+    ) -> Result<tonic::Response<Self::ReadStreamStream>, tonic::Status> {
+        let mut reader = Reader::new(self.client.clone());
+        let res = match reader.db_read(request.into_inner().numbers).await {
+            Ok(v) => v,
+            Err(e) => return Err(Status::new(tonic::Code::Internal, e)),
+        };
+
+        let (tx, rx) = mpsc::channel(res.len());
+
+        tokio::spawn(async move {
+            for release in res {
+                match tx.send(Ok(release)).await {
+                    Ok(_) => {}
+                    Err(_) => break,
+                }
+            }
+        });
+
+        Ok(Response::new(ReceiverStream::new(rx)))
     }
 }
