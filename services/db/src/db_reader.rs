@@ -1,7 +1,8 @@
-use std::sync::Arc;
+use std::{pin::pin, sync::Arc};
 
 use protos::dbreader::Release;
-use tokio_postgres::Client;
+use tokio_postgres::{Client, types::Type};
+use tokio_stream::StreamExt;
 
 pub struct Reader {
     client: Arc<tokio::sync::Mutex<tokio_postgres::Client>>,
@@ -18,20 +19,27 @@ impl Reader {
 
         println!("{joined}");
 
-        match guard.query(&joined, &[]).await {
-            Ok(v) => Ok(v
-                .iter()
-                .map(|r| Release {
-                    version: r.get("version"),
-                    date: r.get("date"),
-                    notes: r.get("body"),
-                })
-                .collect::<Vec<Release>>()),
-            Err(e) => {
-                println!("{:?}", e.as_db_error().unwrap());
-                Err(e.to_string())
-            }
+        let mut it = pin!(
+            guard
+                .query_typed_raw::<String, Vec<(String, Type)>>(&joined, vec![])
+                .await
+                .map_err(|e| e.as_db_error().cloned().unwrap().to_string())?
+        );
+
+        let mut res = vec![];
+        while let Some(row) = it
+            .try_next()
+            .await
+            .map_err(|e| e.as_db_error().cloned().unwrap().to_string())?
+        {
+            res.push(Release {
+                version: row.get("version"),
+                date: row.get("date"),
+                notes: row.get("body"),
+            });
         }
+
+        Ok(res)
     }
 }
 
@@ -53,11 +61,22 @@ fn parse_versions(query: &str) -> Result<Vec<String>, String> {
 fn build_batch_query(query: &str) -> Result<String, String> {
     let versions = parse_versions(query)?;
 
-    Ok(versions
+    if versions.len() == 1 {
+        let version = versions.first().unwrap();
+        return Ok(format!(
+            "SELECT * FROM Releases WHERE version = '{version}'"
+        ));
+    }
+
+    let query_base = "SELECT * FROM Releases WHERE ";
+    let mut versions = versions
         .iter()
-        .map(|version| format!("SELECT * FROM Releases WHERE version = '{version}'"))
+        .map(|version| format!("version = '{version}'"))
         .collect::<Vec<String>>()
-        .join(";"))
+        .join(" OR ");
+    versions.push(';');
+
+    Ok(query_base.to_string() + &versions)
 }
 
 #[cfg(test)]

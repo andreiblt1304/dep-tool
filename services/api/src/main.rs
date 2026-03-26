@@ -2,10 +2,12 @@ use api::{
     cli::Cli, config::AppConfig, error::AppResult, github::release::Version, state::AppState,
     vault::get_gh_secret,
 };
+use axum::http::response;
 use protos::{
     dbreader::db_reader_client::DbReaderClient,
     dbwriter::{Release, db_writer_client::DbWriterClient},
 };
+use tokio_stream::StreamExt;
 
 const REACT_BASE_URL: &str = "/repos/facebook/react";
 
@@ -61,11 +63,11 @@ async fn main() -> AppResult<()> {
     });
 
     let response = reader_client.read_stream(request).await.unwrap();
+    let mut inner_response = response.into_inner();
 
-    println!(
-        "READ STREAM RESPONSE={:?}",
-        response.into_inner().message().await
-    );
+    while let Some(release) = inner_response.next().await {
+        println!("READ STREAM RESPONSE={:?}", release);
+    }
 
     Ok(())
 }
