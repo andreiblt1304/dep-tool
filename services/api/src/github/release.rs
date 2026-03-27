@@ -44,7 +44,7 @@ impl TryFrom<ReleaseResponse> for ReleaseData {
     type Error = AppError;
 
     fn try_from(r: ReleaseResponse) -> Result<Self, AppError> {
-        let version = Version::from_str(&r.version.as_str())
+        let version = Version::from_str(r.version.as_str())
             .map_err(|_| AppError::new("Invalid tag version"))?;
         Ok(Self {
             url: r.url,
@@ -105,10 +105,10 @@ fn parse_releases(split: Vec<&str>) -> Result<(u32, u32, u32), String> {
         .map_err(|_| "Major release not valid number")?;
     let minor = minor
         .parse::<u32>()
-        .map_err(|_| "Major release not valid number")?;
+        .map_err(|_| "Minor release not valid number")?;
     let patch = patch
         .parse::<u32>()
-        .map_err(|_| "Major release not valid number")?;
+        .map_err(|_| "Patch release not valid number")?;
 
     Ok((major, minor, patch))
 }
