@@ -9,7 +9,6 @@ const REACT_BASE_URL: &str = "/repos/facebook/react";
 
 #[tokio::main]
 async fn main() -> AppResult<()> {
-    //let cli = Cli::parse();
     env_logger::init();
     let config = AppConfig::from_env();
     let client = reqwest::Client::new();
