@@ -36,10 +36,6 @@ impl ThreadPool {
     }
 }
 
-pub fn add_number(num1: u32, num2: u32) -> u32 {
-    num1 + num2
-}
-
 impl Drop for ThreadPool {
     fn drop(&mut self) {
         for worker in self.workers.drain(..) {
