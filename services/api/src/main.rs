@@ -1,68 +1,43 @@
-use api::{config::AppConfig, error::AppResult, state::AppState, vault::get_gh_secret};
-use protos::{
-    dbreader::db_reader_client::DbReaderClient,
-    dbwriter::{Release, db_writer_client::DbWriterClient},
+use std::{
+    io::{BufRead, BufReader, Write},
+    net::{TcpListener, TcpStream},
 };
-use tokio_stream::StreamExt;
+
+use api::{
+    error::{AppError, AppResult},
+    threads::ThreadPool,
+};
 
 const REACT_BASE_URL: &str = "/repos/facebook/react";
 
 #[tokio::main]
 async fn main() -> AppResult<()> {
-    env_logger::init();
-    let config = AppConfig::from_env();
-    let client = reqwest::Client::new();
-    let state = AppState::new(client, config.vault_addr.clone(), config.vault_token);
-    let gh_secret = get_gh_secret(&state).await?;
+    let listener = TcpListener::bind("127.0.0.1:7878")
+        .map_err(|_| AppError::new("Error at binding TCP listener"))?;
+    println!("Server bind to 127.0.0.1:7878");
+    let thread_pool = ThreadPool::new();
 
-    let addr = "http://127.0.0.1:50051";
-    let mut writer_client = DbWriterClient::connect(addr).await.unwrap();
+    while let Some(stream) = listener.incoming().next() {
+        let stream =
+            stream.map_err(|e| AppError::new(format!("Error at stream parsing, {}", e)))?;
 
-    println!("Connected to grpc");
-
-    let request = tonic::Request::new(Release {
-        version: "v1.0.0".to_string(),
-        date: "24.03.2024".to_string(),
-        notes: "TestToday".to_string(),
-    });
-    let request_2 = tonic::Request::new(Release {
-        version: "v2.0.0".to_string(),
-        date: "24.03.2024".to_string(),
-        notes: "TestToday".to_string(),
-    });
-    let request_3 = tonic::Request::new(Release {
-        version: "v3.0.0".to_string(),
-        date: "24.03.2024".to_string(),
-        notes: "TestToday".to_string(),
-    });
-
-    let response = writer_client.write(request).await.unwrap();
-    println!("WRITE RESPONSE 1={:?}", response.into_inner());
-    let response = writer_client.write(request_2).await.unwrap();
-    println!("WRITE RESPONSE 2={:?}", response.into_inner());
-    let response = writer_client.write(request_3).await.unwrap();
-    println!("WRITE RESPONSE 3={:?}", response.into_inner());
-
-    let mut reader_client = DbReaderClient::connect(addr).await.unwrap();
-
-    let request = tonic::Request::new(protos::dbreader::Version {
-        number: "v1.0.0".to_string(),
-    });
-
-    let response = reader_client.read_one(request).await.unwrap();
-
-    println!("READ RESPONSE={:?}", response.into_inner());
-
-    let request = tonic::Request::new(protos::dbreader::Versions {
-        numbers: "v1.0.0;v2.0.0;v3.0.0".to_string(),
-    });
-
-    let response = reader_client.read_stream(request).await.unwrap();
-    let mut inner_response = response.into_inner();
-
-    while let Some(release) = inner_response.next().await {
-        println!("READ STREAM RESPONSE={:?}", release);
+        thread_pool.execute(|| handle_connection(stream));
     }
 
     Ok(())
+}
+
+fn handle_connection(mut stream: TcpStream) {
+    let buf_reader = BufReader::new(&stream);
+    let request_line = buf_reader.lines().next().unwrap().unwrap();
+
+    let (status_line, filename) = match &request_line[..] {
+        "GET / HTTP/1.1" => ("HTTP/1.1 200 OK", "hello.html"),
+        "GET /sleep HTTP/1.1" => ("HTTP/1.1 200 OK", "hello.html"),
+        _ => ("HTTP/1.1 404 NOT FOUND", "404.html"),
+    };
+
+    let length = filename.len();
+    let response = format!("{status_line}\r\nContent-Length: {length}\r\n\r\n{filename}");
+    stream.write_all(response.as_bytes()).unwrap();
 }

@@ -6,7 +6,7 @@ type Job = Box<dyn FnOnce() + Send + 'static>;
 
 pub struct ThreadPool {
     workers: Vec<Worker>,
-    sender: mpsc::Sender<Job>,
+    sender: Option<mpsc::Sender<Job>>,
 }
 
 #[allow(clippy::new_without_default)]
@@ -23,7 +23,7 @@ impl ThreadPool {
 
         Self {
             workers: threads,
-            sender: tx,
+            sender: Some(tx),
         }
     }
 
@@ -32,12 +32,16 @@ impl ThreadPool {
         F: FnOnce() + Send + 'static,
     {
         let job = Box::new(f);
-        self.sender.send(job).unwrap();
+        if let Some(sender) = &self.sender {
+            sender.send(job).unwrap();
+        };
     }
 }
 
 impl Drop for ThreadPool {
     fn drop(&mut self) {
+        drop(self.sender.take());
+
         for worker in self.workers.drain(..) {
             println!("Shutting down worker: {}", worker.id);
 
@@ -60,11 +64,17 @@ impl Worker {
             id,
             thread: thread::spawn(move || {
                 loop {
-                    let job = rx.lock().unwrap().recv().unwrap();
-
-                    println!("Worker {id} got a job; executing.");
-
-                    job();
+                    match rx.lock().unwrap().recv() {
+                        Ok(job) => {
+                            println!("Worker {id} got a job; executing.");
+                            job();
+                        }
+                        Err(_) => {
+                            // TODO: add custom error
+                            println!("Error at handling job");
+                            break;
+                        }
+                    }
                 }
             }),
         }
