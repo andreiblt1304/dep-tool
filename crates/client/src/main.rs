@@ -1,7 +1,50 @@
-use std::{collections::HashMap, process::Output};
+use std::{
+    collections::{HashMap, VecDeque},
+    process::Output,
+    str::FromStr,
+};
+
+pub enum Tool {
+    Inspect,
+    Info,
+    Invalid,
+}
+
+impl Tool {
+    fn as_str(&self) -> &str {
+        match self {
+            Tool::Inspect => "inspect",
+            Tool::Info => "info",
+            Tool::Invalid => "invalid",
+        }
+    }
+}
+
+impl FromStr for Tool {
+    type Err = Self;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s {
+            "inspect" => Ok(Tool::Inspect),
+            "info" => Ok(Tool::Info),
+            _ => Err(Tool::Invalid),
+        }
+    }
+}
 
 fn main() {
-    std::env::set_current_dir(".").unwrap();
+    let args = std::env::args().skip(1).collect::<Vec<String>>();
+    let mut tasks = VecDeque::with_capacity(args.len());
+
+    for arg in args {
+        let command = match Tool::from_str(&arg) {
+            Ok(v) => v,
+            Err(e) => panic!("{}", e.as_str()),
+        };
+
+        tasks.push_back(command);
+    }
+
     let command = std::process::Command::new("cargo")
         .args(["tree", "--depth", "1"])
         .output()
