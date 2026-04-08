@@ -1,6 +1,11 @@
+use std::{
+    collections::{HashMap, HashSet},
+    str::FromStr,
+};
+
 use serde::Deserialize;
 
-#[derive(Deserialize, Debug)]
+#[derive(Deserialize, Eq, PartialEq, Hash, Debug, Clone)]
 pub struct Crate {
     pub name: String,
     pub updated_at: String,
@@ -8,7 +13,7 @@ pub struct Crate {
     pub repository: String,
 }
 
-#[derive(Deserialize, Debug)]
+#[derive(Deserialize, Eq, PartialEq, Hash, Debug, Clone)]
 pub struct Version {
     #[serde(rename(deserialize = "id"))]
     pub crates_id: u32,
@@ -17,9 +22,115 @@ pub struct Version {
     pub created_at: String,
 }
 
+#[derive(Eq, PartialEq, Debug, Default, Clone)]
+pub struct CrateInfo {
+    pub updated_at: String,
+    pub max_version: String,
+    pub repository: String,
+    pub versions: Vec<Version>,
+}
+
+impl CrateInfo {
+    fn new_from_res(res: CratesIOResponse) -> Self {
+        Self {
+            updated_at: res.inner_crate.updated_at,
+            max_version: res.inner_crate.max_version,
+            repository: res.inner_crate.repository,
+            versions: res.versions,
+        }
+    }
+}
+
+//#[derive(Eq, PartialEq, Debug, Hash)]
+//pub struct CrateName(String);
+
+#[derive(Eq, PartialEq, Debug, Default)]
+pub struct CratesState {
+    pub seen: HashSet<String>,
+    pub map: HashMap<String, CrateInfo>,
+}
+
+impl CratesState {
+    pub fn insert_res(&mut self, res: CratesIOResponse) -> Result<(), &str> {
+        let crate_name = res.inner_crate.name.clone();
+        let parsed_crate = CrateInfo::new_from_res(res);
+        *self.map.entry(crate_name).or_default() = parsed_crate;
+
+        Ok(())
+    }
+
+    pub fn get_latest_versions(&self, name: String, current: String) -> Result<Vec<Version>, &str> {
+        let Some(crate_info) = self.map.get(&name).cloned() else {
+            return Err("Crate not found");
+        };
+        if current == crate_info.max_version {
+            return Err("Latest versions");
+        }
+        let Some(current_idx) = crate_info.versions.iter().position(|v| v.num == current) else {
+            return Err("Version doesn't exist");
+        };
+
+        let mut latest = Vec::from(&crate_info.versions[..current_idx]);
+        latest.reverse();
+
+        Ok(latest)
+    }
+}
+
 #[derive(Deserialize, Debug)]
 pub struct CratesIOResponse {
     #[serde(rename(deserialize = "crate"))]
-    pub specs: Crate,
+    pub inner_crate: Crate,
     pub versions: Vec<Version>,
+}
+
+#[derive(Deserialize, Debug, Default, PartialEq, Clone)]
+pub struct VersionNum {
+    major: u32,
+    minor: u32,
+    patch: u32,
+}
+
+impl FromStr for VersionNum {
+    type Err = String;
+
+    fn from_str(v: &str) -> Result<Self, Self::Err> {
+        let split = v.split('.').collect::<Vec<&str>>();
+
+        let (major, minor, patch) =
+            parse_releases(split).map_err(|_| "Error at parsing releases")?;
+
+        Ok(Self {
+            major,
+            minor,
+            patch,
+        })
+    }
+}
+
+fn parse_releases(split: Vec<&str>) -> Result<(u32, u32, u32), String> {
+    let major = match split.first() {
+        Some(v) => v.chars().filter(|c| c.is_numeric()).collect::<String>(),
+        None => return Err("Missing major release".to_string()),
+    };
+    let minor = match split.get(1) {
+        Some(v) => v.chars().filter(|c| c.is_numeric()).collect::<String>(),
+        None => return Err("Missing minor release".to_string()),
+    };
+    let patch = match split.last() {
+        Some(v) => v.chars().filter(|c| c.is_numeric()).collect::<String>(),
+        None => return Err("Missing patch release".to_string()),
+    };
+
+    let major = major
+        .parse::<u32>()
+        .map_err(|_| "Major release not valid number")?;
+    let minor = minor
+        .parse::<u32>()
+        .map_err(|_| "Minor release not valid number")?;
+    let patch = patch
+        .parse::<u32>()
+        .map_err(|_| "Patch release not valid number")?;
+
+    Ok((major, minor, patch))
 }
