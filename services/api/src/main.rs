@@ -50,7 +50,6 @@ async fn handle_connection(client: Arc<Mutex<reqwest::Client>>, mut stream: TcpS
 
     match split.remove(0) {
         "0" => {
-            let mut deps = HashMap::<String, String>::new();
             let mut kv_split = split.first().unwrap().split(";").collect::<Vec<&str>>();
             kv_split.retain(|kv| !kv.is_empty());
 
@@ -60,7 +59,7 @@ async fn handle_connection(client: Arc<Mutex<reqwest::Client>>, mut stream: TcpS
                     panic!("Invalid crate -> version format");
                 }
 
-                let (cr, ver) = (*comma_split.first().unwrap(), *comma_split.last().unwrap());
+                let cr = *comma_split.first().unwrap();
                 let crate_url = CRATES_URL.to_string() + "/" + cr;
 
                 let res = client_lock
