@@ -6,6 +6,7 @@ use std::{
     str::FromStr,
 };
 
+#[repr(u8)]
 pub enum Tool {
     Inspect,
     Info,
@@ -73,22 +74,21 @@ fn main() -> ClientResult<()> {
         tasks.push_back(command);
     }
 
-    let mut outputs = Vec::with_capacity(args.len());
+    let mut state = DepsState::default();
     while let Some(task) = tasks.pop_front() {
+        let mut outputs = Vec::with_capacity(args.len());
         match task {
-            Tool::Inspect => outputs.push(get_deps_by_depth(1).unwrap()),
+            Tool::Inspect => {
+                outputs.push(get_deps_by_depth(1).unwrap());
+                outputs.into_iter().for_each(|o| state.parse_from_output(o));
+                let written = state.write_inspect(&mut stream)?;
+                println!("{written}");
+                state.print_deps();
+            }
             Tool::Info => {}
             Tool::Invalid => panic!("INVALID TASK"),
         }
     }
-
-    let mut state = DepsState::default();
-
-    outputs.into_iter().for_each(|o| state.parse_from_output(o));
-
-    let written = state.write_to_stream(&mut stream)?;
-    println!("{written}");
-    state.print_deps();
 
     stream
         .shutdown(std::net::Shutdown::Both)
@@ -128,16 +128,21 @@ impl DepsState {
         });
     }
 
-    fn write_to_stream(&self, stream: &mut TcpStream) -> ClientResult<usize> {
-        let mut written = 0;
+    fn write_inspect(&self, stream: &mut TcpStream) -> ClientResult<usize> {
+        let mut prefix = (Tool::Inspect as u8).to_string();
+        prefix.push('=');
+        let mut content = "".to_string();
         for (k, v) in self.map.iter() {
             let mut concat = [k.as_str(), v.as_str()].join(",");
             concat.push(';');
-            let bytes = concat.as_bytes();
-            written += stream
-                .write(bytes)
-                .map_err(|e| ClientError::new(format!("Error at writting to TCPStream, {}", e)))?;
+            content.push_str(&concat);
         }
+
+        let result = prefix + &content;
+        let bytes = result.as_bytes();
+        let written = stream
+            .write(bytes)
+            .map_err(|e| ClientError::new(format!("Error at writting to TCPStream, {}", e)))?;
 
         Ok(written)
     }
