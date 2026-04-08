@@ -1,5 +1,7 @@
 use std::{
     collections::{HashMap, VecDeque},
+    io::Write,
+    net::TcpStream,
     process::Output,
     str::FromStr,
 };
@@ -32,7 +34,33 @@ impl FromStr for Tool {
     }
 }
 
-fn main() {
+use std::fmt::{self, Display};
+
+pub type ClientResult<T> = Result<T, ClientError>;
+
+#[derive(Debug, PartialEq)]
+pub struct ClientError {
+    message: String,
+}
+
+impl ClientError {
+    pub fn new(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+        }
+    }
+}
+
+impl Display for ClientError {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "{}", self.message)
+    }
+}
+
+fn main() -> ClientResult<()> {
+    let mut stream = TcpStream::connect("127.0.0.1:7878")
+        .map_err(|e| ClientError::new(format!("Error at connecting to API addr {}", e)))?;
+
     let args = std::env::args().skip(1).collect::<Vec<String>>();
     let mut tasks = VecDeque::with_capacity(args.len());
 
@@ -57,7 +85,15 @@ fn main() {
     let mut state = DepsState::default();
 
     outputs.into_iter().for_each(|o| state.parse_from_output(o));
+
+    let written = state.write_to_stream(&mut stream)?;
+    println!("{written}");
     state.print_deps();
+
+    stream
+        .shutdown(std::net::Shutdown::Both)
+        .map_err(|e| ClientError::new(format!("Error at shutting down client stream, {}", e)))?;
+    Ok(())
 }
 
 fn get_deps_by_depth(depth: u32) -> Result<Output, std::io::Error> {
@@ -90,6 +126,19 @@ impl DepsState {
 
             self.map.insert(k.to_string(), v.to_string());
         });
+    }
+
+    fn write_to_stream(&self, stream: &mut TcpStream) -> ClientResult<usize> {
+        let mut written = 0;
+        for (k, v) in self.map.iter() {
+            let concat = [k.as_str(), v.as_str()].join(";");
+            let bytes = concat.as_bytes();
+            written += stream
+                .write(bytes)
+                .map_err(|e| ClientError::new(format!("Error at writting to TCPStream, {}", e)))?;
+        }
+
+        Ok(written)
     }
 
     fn print_deps(&self) {
