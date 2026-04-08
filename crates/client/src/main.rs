@@ -131,7 +131,8 @@ impl DepsState {
     fn write_to_stream(&self, stream: &mut TcpStream) -> ClientResult<usize> {
         let mut written = 0;
         for (k, v) in self.map.iter() {
-            let concat = [k.as_str(), v.as_str()].join(";");
+            let mut concat = [k.as_str(), v.as_str()].join(",");
+            concat.push(';');
             let bytes = concat.as_bytes();
             written += stream
                 .write(bytes)
