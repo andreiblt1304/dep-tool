@@ -1,15 +1,14 @@
 use std::{
-    collections::HashMap,
     io::{BufRead, BufReader, Write},
     net::{TcpListener, TcpStream},
     sync::Arc,
 };
 
-use api::error::{AppError, AppResult};
+use api::{
+    error::{AppError, AppResult},
+    registry::crates::{CratesIOResponse, CratesState},
+};
 use tokio::sync::Mutex;
-
-use crate::crates_io::{CratesIOResponse, CratesState};
-pub mod crates_io;
 
 const CRATES_URL: &str = "https://crates.io/api/v1/crates";
 
