@@ -5,13 +5,12 @@ use std::{
     sync::Arc,
 };
 
-use api::{
-    error::{AppError, AppResult},
-    threads::ThreadPool,
-};
+use api::error::{AppError, AppResult};
 use tokio::sync::Mutex;
 
-const REACT_BASE_URL: &str = "/repos/facebook/react";
+use crate::crates_io::{CratesIOResponse, CratesState};
+pub mod crates_io;
+
 const CRATES_URL: &str = "https://crates.io/api/v1/crates";
 
 #[tokio::main]
@@ -20,7 +19,6 @@ async fn main() -> AppResult<()> {
     let listener = TcpListener::bind("127.0.0.1:7878")
         .map_err(|_| AppError::new("Error at binding TCP listener"))?;
     println!("Server bind to 127.0.0.1:7878");
-    let thread_pool = ThreadPool::new();
 
     let arc = Arc::new(Mutex::new(req_client));
 
@@ -47,6 +45,8 @@ async fn handle_connection(client: Arc<Mutex<reqwest::Client>>, mut stream: TcpS
     if split.is_empty() {
         panic!("Error, invalid req format");
     }
+    let mut crates_state = CratesState::default();
+    let mut client_res = String::new();
 
     match split.remove(0) {
         "0" => {
@@ -59,7 +59,7 @@ async fn handle_connection(client: Arc<Mutex<reqwest::Client>>, mut stream: TcpS
                     panic!("Invalid crate -> version format");
                 }
 
-                let cr = *comma_split.first().unwrap();
+                let (cr, version) = (*comma_split.first().unwrap(), *comma_split.last().unwrap());
                 let crate_url = CRATES_URL.to_string() + "/" + cr;
 
                 let res = client_lock
@@ -69,20 +69,22 @@ async fn handle_connection(client: Arc<Mutex<reqwest::Client>>, mut stream: TcpS
                     .await
                     .unwrap();
 
-                println!("{:?}", res.error_for_status());
+                let res = res.json::<CratesIOResponse>().await.unwrap();
+                crates_state.insert_res(res).unwrap();
+                let latest = crates_state.get_latest_versions(cr, version).unwrap();
+
+                client_res.push_str(&(cr.to_string() + "="));
+
+                for v in latest {
+                    client_res.push_str(&(v.num + ";"));
+                }
             }
         }
         "1" => {}
         _ => {}
     }
 
-    let (status_line, filename) = match &request_line[..] {
-        "GET / HTTP/1.1" => ("HTTP/1.1 200 OK", "hello.html"),
-        "GET /sleep HTTP/1.1" => ("HTTP/1.1 200 OK", "hello.html"),
-        _ => ("HTTP/1.1 404 NOT FOUND", "404.html"),
-    };
+    println!("{}", client_res);
 
-    let length = filename.len();
-    let response = format!("{status_line}\r\nContent-Length: {length}\r\n\r\n{filename}");
-    stream.write_all(response.as_bytes()).unwrap();
+    stream.write_all(client_res.as_bytes()).unwrap();
 }
