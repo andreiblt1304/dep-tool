@@ -370,6 +370,7 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "tokio",
+ "tool",
 ]
 
 [[package]]
@@ -2336,6 +2337,10 @@ dependencies = [
  "tempfile",
  "tonic-build",
 ]
+
+[[package]]
+name = "tool"
+version = "0.1.0"
 
 [[package]]
 name = "tower"
