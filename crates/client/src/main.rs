@@ -1,6 +1,6 @@
 use std::{
     collections::{HashMap, VecDeque},
-    io::Write,
+    io::{BufReader, BufWriter, Read, Write},
     net::TcpStream,
     process::Output,
     str::FromStr,
@@ -75,13 +75,14 @@ fn main() -> ClientResult<()> {
     }
 
     let mut state = DepsState::default();
+    let mut writer = BufWriter::new(stream);
     while let Some(task) = tasks.pop_front() {
         let mut outputs = Vec::with_capacity(args.len());
         match task {
             Tool::Inspect => {
                 outputs.push(get_deps_by_depth(1).unwrap());
                 outputs.into_iter().for_each(|o| state.parse_from_output(o));
-                let written = state.write_inspect(&mut stream)?;
+                let written = state.write_inspect(&mut writer)?;
                 println!("{written}");
                 state.print_deps();
             }
@@ -90,9 +91,16 @@ fn main() -> ClientResult<()> {
         }
     }
 
-    stream
-        .shutdown(std::net::Shutdown::Both)
-        .map_err(|e| ClientError::new(format!("Error at shutting down client stream, {}", e)))?;
+    let stream = writer.into_inner().unwrap();
+    stream.shutdown(std::net::Shutdown::Write).unwrap();
+
+    let mut reader = BufReader::new(stream);
+    let mut output: Vec<u8> = Vec::new();
+    let res = reader.read_to_end(&mut output).unwrap();
+    output.retain(|b| *b != 0u8);
+    println!("{res}");
+    println!("{:?}", String::from_utf8(output.to_vec()).unwrap());
+
     Ok(())
 }
 
@@ -119,7 +127,8 @@ impl DepsState {
         split.retain(|s| !s.is_empty());
 
         split.iter().for_each(|s| {
-            let (k, v) = parse_key_value(s);
+            let (k, mut v) = parse_key_value(s);
+            v = v.trim_start_matches('v');
             if self.map.contains_key(k) {
                 panic!("Duplicate dep");
             }
@@ -128,7 +137,7 @@ impl DepsState {
         });
     }
 
-    fn write_inspect(&self, stream: &mut TcpStream) -> ClientResult<usize> {
+    fn write_inspect(&self, writer: &mut BufWriter<TcpStream>) -> ClientResult<usize> {
         let mut prefix = (Tool::Inspect as u8).to_string();
         prefix.push('=');
         let mut content = "".to_string();
@@ -140,7 +149,7 @@ impl DepsState {
 
         let result = prefix + &content;
         let bytes = result.as_bytes();
-        let written = stream
+        let written = writer
             .write(bytes)
             .map_err(|e| ClientError::new(format!("Error at writting to TCPStream, {}", e)))?;
 
@@ -166,4 +175,18 @@ fn parse_key_value(trimmed: &str) -> (&str, &str) {
     }
 
     (split.first().unwrap(), split.last().unwrap())
+}
+
+#[cfg(test)]
+mod test {
+    use crate::trim_tree_syntax;
+
+    #[test]
+    fn test_version_parsing() {
+        let version = "└└└└v1.2.3";
+
+        let trimmed = trim_tree_syntax(version);
+
+        assert_eq!(trimmed, "1.2.3");
+    }
 }
