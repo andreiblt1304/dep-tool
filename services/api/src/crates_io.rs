@@ -53,14 +53,13 @@ pub struct CratesState {
 impl CratesState {
     pub fn insert_res(&mut self, res: CratesIOResponse) -> Result<(), &str> {
         let crate_name = res.inner_crate.name.clone();
-        let parsed_crate = CrateInfo::new_from_res(res);
-        *self.map.entry(crate_name).or_default() = parsed_crate;
+        *self.map.entry(crate_name).or_default() = CrateInfo::new_from_res(res);
 
         Ok(())
     }
 
-    pub fn get_latest_versions(&self, name: String, current: String) -> Result<Vec<Version>, &str> {
-        let Some(crate_info) = self.map.get(&name).cloned() else {
+    pub fn get_latest_versions(&self, name: &str, current: &str) -> Result<Vec<Version>, &str> {
+        let Some(crate_info) = self.map.get(name).cloned() else {
             return Err("Crate not found");
         };
         if current == crate_info.max_version {
