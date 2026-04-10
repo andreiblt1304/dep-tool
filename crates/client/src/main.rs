@@ -1,5 +1,5 @@
 use std::{
-    collections::{HashMap, VecDeque},
+    collections::HashMap,
     io::{BufReader, BufWriter, Read, Write},
     net::TcpStream,
     process::Output,
@@ -18,7 +18,7 @@ impl Tool {
         match self {
             Tool::Inspect => "inspect",
             Tool::Info => "info",
-            Tool::Invalid => "invalid",
+            _ => "invalid",
         }
     }
 }
@@ -59,36 +59,28 @@ impl Display for ClientError {
 }
 
 fn main() -> ClientResult<()> {
-    let mut stream = TcpStream::connect("127.0.0.1:7878")
+    let stream = TcpStream::connect("127.0.0.1:7878")
         .map_err(|e| ClientError::new(format!("Error at connecting to API addr {}", e)))?;
 
-    let args = std::env::args().skip(1).collect::<Vec<String>>();
-    let mut tasks = VecDeque::with_capacity(args.len());
-
-    for arg in args.iter() {
-        let command = match Tool::from_str(arg) {
-            Ok(v) => v,
-            Err(e) => panic!("{}", e.as_str()),
-        };
-
-        tasks.push_back(command);
-    }
+    let arg = std::env::args().nth(1).unwrap();
+    let command = match Tool::from_str(&arg) {
+        Ok(v) => v,
+        Err(e) => panic!("{}", e.as_str()),
+    };
 
     let mut state = DepsState::default();
     let mut writer = BufWriter::new(stream);
-    while let Some(task) = tasks.pop_front() {
-        let mut outputs = Vec::with_capacity(args.len());
-        match task {
-            Tool::Inspect => {
-                outputs.push(get_deps_by_depth(1).unwrap());
-                outputs.into_iter().for_each(|o| state.parse_from_output(o));
-                let written = state.write_inspect(&mut writer)?;
-                println!("{written}");
-                state.print_deps();
-            }
-            Tool::Info => {}
-            Tool::Invalid => panic!("INVALID TASK"),
+    let mut outputs = Vec::with_capacity(1);
+    match command {
+        Tool::Inspect => {
+            outputs.push(get_deps_by_depth(1).unwrap());
+            outputs.into_iter().for_each(|o| state.parse_from_output(o));
+            let written = state.write_inspect(&mut writer)?;
+            println!("{written}");
+            state.print_deps();
         }
+        Tool::Info => {}
+        Tool::Invalid => panic!("INVALID TASK"),
     }
 
     let stream = writer.into_inner().unwrap();
