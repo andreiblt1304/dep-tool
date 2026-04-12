@@ -3,7 +3,14 @@ use std::{
     str::FromStr,
 };
 
+use reqwest::Client;
 use serde::Deserialize;
+use tokio::sync::MutexGuard;
+use tool::Tool;
+
+use crate::error::{AppError, AppResult};
+
+const CRATES_URL: &str = "https://crates.io/api/v1/crates";
 
 #[derive(Deserialize, Eq, PartialEq, Hash, Debug, Clone)]
 pub struct Crate {
@@ -51,28 +58,75 @@ pub struct CratesState {
 }
 
 impl CratesState {
-    pub fn insert_res(&mut self, res: CratesIOResponse) -> Result<(), &str> {
+    pub fn insert_res(&mut self, res: CratesIOResponse) -> AppResult<()> {
         let crate_name = res.inner_crate.name.clone();
         *self.map.entry(crate_name).or_default() = CrateInfo::new_from_res(res);
 
         Ok(())
     }
 
-    pub fn get_latest_versions(&self, name: &str, current: &str) -> Result<Vec<Version>, &str> {
+    pub fn get_latest_versions(&self, name: &str, current: &str) -> AppResult<Vec<Version>> {
         let Some(crate_info) = self.map.get(name).cloned() else {
-            return Err("Crate not found");
+            return Err(AppError::new("Crate not found"));
         };
         if current == crate_info.max_version {
-            return Err("Latest versions");
+            return Err(AppError::new("Latest versions"));
         }
         let Some(current_idx) = crate_info.versions.iter().position(|v| v.num == current) else {
-            return Err("Version doesn't exist");
+            return Err(AppError::new("Version doesn't exist"));
         };
 
         let mut latest = Vec::from(&crate_info.versions[..current_idx]);
         latest.reverse();
 
         Ok(latest)
+    }
+
+    pub async fn handle(
+        &mut self,
+        client_lock: &MutexGuard<'_, Client>,
+        tool: Tool,
+        input: &Vec<&str>,
+    ) -> AppResult<String> {
+        let mut client_res = String::new();
+        match tool {
+            Tool::Inspect => {
+                let mut kv_split = input.first().unwrap().split(";").collect::<Vec<&str>>();
+                kv_split.retain(|kv| !kv.is_empty());
+
+                for kv in kv_split {
+                    let comma_split = kv.split(",").collect::<Vec<&str>>();
+                    if comma_split.len() > 2 {
+                        panic!("Invalid crate -> version format");
+                    }
+
+                    let (cr, version) =
+                        (*comma_split.first().unwrap(), *comma_split.last().unwrap());
+                    let crate_url = CRATES_URL.to_string() + "/" + cr;
+
+                    let res = client_lock
+                        .get(crate_url)
+                        .header("User-Agent", "dep-tool")
+                        .send()
+                        .await
+                        .unwrap();
+
+                    let res = res.json::<CratesIOResponse>().await.unwrap();
+                    self.insert_res(res)?;
+                    let latest = self.get_latest_versions(cr, version)?;
+
+                    client_res.push_str(&(cr.to_string() + "="));
+
+                    for v in latest {
+                        client_res.push_str(&(v.num + ";"));
+                    }
+                }
+            }
+            Tool::Info => {}
+            _ => return Err(AppError::new("Invalid tool type")),
+        }
+
+        Ok(client_res)
     }
 }
 

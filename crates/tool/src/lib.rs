@@ -1,10 +1,11 @@
 use std::str::FromStr;
 
+#[derive(Eq, PartialEq, Hash, Debug)]
 #[repr(u8)]
 pub enum Tool {
-    Inspect,
-    Info,
-    Invalid,
+    Inspect = 0,
+    Info = 1,
+    Invalid = 255,
 }
 
 impl Tool {
@@ -17,6 +18,17 @@ impl Tool {
     }
 }
 
+impl TryFrom<u8> for Tool {
+    type Error = ();
+    fn try_from(value: u8) -> Result<Self, Self::Error> {
+        match value {
+            0 => Ok(Tool::Inspect),
+            1 => Ok(Tool::Info),
+            _ => Err(()),
+        }
+    }
+}
+
 impl FromStr for Tool {
     type Err = Self;
 
@@ -24,7 +36,10 @@ impl FromStr for Tool {
         match s {
             "inspect" => Ok(Tool::Inspect),
             "info" => Ok(Tool::Info),
-            _ => Err(Tool::Invalid),
+            _ => {
+                let value = s.parse::<u8>().map_err(|_| Tool::Invalid)?;
+                Tool::try_from(value).map_err(|_| Tool::Invalid)
+            }
         }
     }
 }

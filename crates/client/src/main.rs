@@ -31,6 +31,7 @@ impl Display for ClientError {
     }
 }
 
+// TODO: multiple tools should be separated by pipe "|"
 fn main() -> ClientResult<()> {
     let stream = TcpStream::connect("127.0.0.1:7878")
         .map_err(|e| ClientError::new(format!("Error at connecting to API addr {}", e)))?;
@@ -62,7 +63,6 @@ fn main() -> ClientResult<()> {
     let mut reader = BufReader::new(stream);
     let mut output: Vec<u8> = Vec::new();
     let res = reader.read_to_end(&mut output).unwrap();
-    output.retain(|b| *b != 0u8);
     println!("{res}");
     println!("{:?}", String::from_utf8(output.to_vec()).unwrap());
 
@@ -92,7 +92,10 @@ impl DepsState {
         split.retain(|s| !s.is_empty());
 
         split.iter().for_each(|s| {
-            let (k, mut v) = parse_key_value(s);
+            let (k, mut v) = match parse_key_value(s) {
+                Ok(v) => v,
+                Err(_) => return,
+            };
             v = v.trim_start_matches('v');
             if self.map.contains_key(k) {
                 panic!("Duplicate dep");
@@ -107,12 +110,13 @@ impl DepsState {
         prefix.push('=');
         let mut content = "".to_string();
         for (k, v) in self.map.iter() {
-            let mut concat = [k.as_str(), v.as_str()].join(",");
+            let mut concat = [k.as_str(), v.as_str()].join(":");
             concat.push(';');
             content.push_str(&concat);
         }
 
-        let result = prefix + &content;
+        let result = prefix + &content + "|";
+        println!("{result}");
         let bytes = result.as_bytes();
         let written = writer
             .write(bytes)
@@ -132,14 +136,15 @@ fn trim_tree_syntax(output: &str) -> &str {
     output.trim_start_matches([' ', '│', '├', '└', '─'])
 }
 
-fn parse_key_value(trimmed: &str) -> (&str, &str) {
+fn parse_key_value(trimmed: &str) -> Result<(&str, &str), ()> {
     let split = trimmed.split(" ").collect::<Vec<&str>>();
+    println!("{:?}", split);
 
     if split.len() > 2 {
-        panic!("Invalid key value pair")
+        return Err(());
     }
 
-    (split.first().unwrap(), split.last().unwrap())
+    Ok((split.first().unwrap(), split.last().unwrap()))
 }
 
 #[cfg(test)]

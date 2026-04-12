@@ -127,6 +127,7 @@ dependencies = [
  "tonic-build",
  "tonic-prost",
  "tonic-prost-build",
+ "tool",
 ]
 
 [[package]]

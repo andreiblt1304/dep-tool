@@ -1,16 +1,14 @@
 use std::{
+    collections::HashMap,
     io::{BufRead, BufReader, Write},
     net::{TcpListener, TcpStream},
+    str::FromStr,
     sync::Arc,
 };
 
-use api::{
-    error::{AppError, AppResult},
-    registry::crates::{CratesIOResponse, CratesState},
-};
+use api::error::{AppError, AppResult};
 use tokio::sync::Mutex;
-
-const CRATES_URL: &str = "https://crates.io/api/v1/crates";
+use tool::Tool;
 
 #[tokio::main]
 async fn main() -> AppResult<()> {
@@ -26,64 +24,124 @@ async fn main() -> AppResult<()> {
             stream.map_err(|e| AppError::new(format!("Error at stream parsing, {}", e)))?;
 
         let new_arc = arc.clone();
-        tokio::spawn(async move { handle_connection(new_arc, stream).await });
+        tokio::spawn(async move {
+            if let Err(e) = handle_connection(new_arc, stream).await {
+                println!("{}", e);
+            }
+        });
     }
 
     Ok(())
 }
 
-async fn handle_connection(client: Arc<Mutex<reqwest::Client>>, mut stream: TcpStream) {
-    let buf_reader = BufReader::new(&stream);
-    let request_line = buf_reader.lines().next().unwrap().unwrap();
-    let client_lock = client.lock().await;
-
-    println!("{:?}", request_line);
-
-    let mut split = request_line.split("=").collect::<Vec<&str>>();
-
-    if split.is_empty() {
-        panic!("Error, invalid req format");
-    }
-    let mut crates_state = CratesState::default();
-    let mut client_res = String::new();
-
-    match split.remove(0) {
-        "0" => {
-            let mut kv_split = split.first().unwrap().split(";").collect::<Vec<&str>>();
-            kv_split.retain(|kv| !kv.is_empty());
-
-            for kv in kv_split {
-                let comma_split = kv.split(",").collect::<Vec<&str>>();
-                if comma_split.len() > 2 {
-                    panic!("Invalid crate -> version format");
-                }
-
-                let (cr, version) = (*comma_split.first().unwrap(), *comma_split.last().unwrap());
-                let crate_url = CRATES_URL.to_string() + "/" + cr;
-
-                let res = client_lock
-                    .get(crate_url)
-                    .header("User-Agent", "dep-tool")
-                    .send()
-                    .await
-                    .unwrap();
-
-                let res = res.json::<CratesIOResponse>().await.unwrap();
-                crates_state.insert_res(res).unwrap();
-                let latest = crates_state.get_latest_versions(cr, version).unwrap();
-
-                client_res.push_str(&(cr.to_string() + "="));
-
-                for v in latest {
-                    client_res.push_str(&(v.num + ";"));
-                }
-            }
+pub struct ToolRequest {
+    inner: String,
+}
+impl ToolRequest {
+    fn from_reader(reader: BufReader<&TcpStream>) -> AppResult<Self> {
+        let Some(lines) = reader.lines().next() else {
+            return Err(AppError::new("Empty request"));
+        };
+        match lines {
+            Ok(v) => Ok(Self { inner: v }),
+            Err(e) => Err(AppError::new(format!(
+                "Error at getting lines from reader: {}",
+                e
+            ))),
         }
-        "1" => {}
-        _ => {}
     }
+}
 
-    println!("{}", client_res);
+// [0 = clap: 1.0.0; tokio: 1.0.0]
+// 0 -> [(clap, 1.0.0), (tokio, 1.0.0)]
 
-    stream.write_all(client_res.as_bytes()).unwrap();
+#[derive(Debug)]
+pub struct Dependency((String, String));
+impl Dependency {
+    fn from_str(raw: &str) -> AppResult<Self> {
+        let split = raw.split(":").collect::<Vec<&str>>();
+
+        match split.len() {
+            2 => {
+                let (cr_name, version) = (split.first().unwrap(), split.last().unwrap());
+                if cr_name.is_empty() || version.is_empty() {
+                    return Err(AppError::new("Invalid dependency format"));
+                }
+
+                Ok(Self((cr_name.to_string(), version.to_string())))
+            }
+            _ => Err(AppError::new("Invalid dependency format")),
+        }
+    }
+}
+
+pub struct ToolReqLine {
+    tool: Tool,
+    deps: Vec<Dependency>,
+}
+impl ToolReqLine {
+    fn from_str(raw: &str) -> AppResult<Self> {
+        let mut split = raw.split("=").collect::<Vec<&str>>();
+        split.retain(|s| !s.is_empty());
+        println!("{:?}", split);
+
+        match split.len() {
+            2 => {
+                let Ok(tool) = Tool::from_str(split.first().unwrap()) else {
+                    return Err(AppError::new("Invalid tool type"));
+                };
+                let deps_raw = split.last().cloned().unwrap();
+
+                let mut deps = vec![];
+                for raw in deps_raw.split(";") {
+                    if raw.is_empty() {
+                        continue;
+                    }
+
+                    deps.push(Dependency::from_str(raw)?);
+                }
+
+                Ok(Self { tool, deps })
+            }
+            _ => Err(AppError::new("Invalid key value request line")),
+        }
+    }
+}
+
+#[derive(Debug)]
+pub struct ToolReqMap {
+    map: HashMap<Tool, Vec<Dependency>>,
+}
+impl ToolReqMap {
+    fn split_to_kv(req: ToolRequest) -> AppResult<Self> {
+        let by_pipe = req.inner.split("|");
+        let mut map = HashMap::new();
+
+        for req_line in by_pipe {
+            let Ok(line) = ToolReqLine::from_str(req_line) else {
+                continue;
+            };
+            map.insert(line.tool, line.deps);
+        }
+
+        Ok(Self { map })
+    }
+}
+
+async fn handle_connection(
+    client: Arc<Mutex<reqwest::Client>>,
+    mut stream: TcpStream,
+) -> AppResult<()> {
+    let buf_reader = BufReader::new(&stream);
+    let request_line = ToolRequest::from_reader(buf_reader)?;
+    let client_lock = client.lock().await;
+    let tool_request_map = ToolReqMap::split_to_kv(request_line)?;
+
+    println!("{:?}", tool_request_map);
+
+    //stream
+    //    .write_all(client_res.as_bytes())
+    //    .map_err(|e| AppError::new(format!("Error at writing stream: {}", e)))
+    //
+    Ok(())
 }
