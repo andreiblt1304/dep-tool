@@ -56,19 +56,25 @@ impl ToolRequest {
 // 0 -> [(clap, 1.0.0), (tokio, 1.0.0)]
 
 #[derive(Debug)]
-pub struct Dependency((String, String));
+pub struct Dependency {
+    name: String,
+    version: String,
+}
 impl Dependency {
     fn from_str(raw: &str) -> AppResult<Self> {
         let split = raw.split(":").collect::<Vec<&str>>();
 
         match split.len() {
             2 => {
-                let (cr_name, version) = (split.first().unwrap(), split.last().unwrap());
-                if cr_name.is_empty() || version.is_empty() {
+                let (name, version) = (split.first().unwrap(), split.last().unwrap());
+                if name.is_empty() || version.is_empty() {
                     return Err(AppError::new("Invalid dependency format"));
                 }
 
-                Ok(Self((cr_name.to_string(), version.to_string())))
+                Ok(Self {
+                    name: name.to_string(),
+                    version: version.to_string(),
+                })
             }
             _ => Err(AppError::new("Invalid dependency format")),
         }
@@ -136,6 +142,11 @@ async fn handle_connection(
     let request_line = ToolRequest::from_reader(buf_reader)?;
     let client_lock = client.lock().await;
     let tool_request_map = ToolReqMap::split_to_kv(request_line)?;
+
+    //for (k, v) in tool_request_map {
+    //    let url =
+    //    //let crates_res = self.g
+    //}
 
     println!("{:?}", tool_request_map);
 
