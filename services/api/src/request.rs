@@ -8,24 +8,23 @@ use tool::Tool;
 
 use crate::error::{AppError, AppResult};
 
-struct Request<R: RequestState> {
+pub struct RequestHandler<R: RequestState> {
     state: R,
 }
+pub trait RequestState {}
 
-trait RequestState {}
+pub struct Exec;
 
-struct Handled;
+pub struct Init {}
 
-struct Init {}
-
-impl Request<Init> {
-    fn from_reader(self, reader: BufReader<TcpStream>) -> AppResult<Request<Raw>> {
+impl RequestHandler<Init> {
+    pub fn from_reader(reader: BufReader<&TcpStream>) -> AppResult<RequestHandler<Raw>> {
         let Some(read_lines) = reader.lines().next() else {
             return Err(AppError::new("Empty request"));
         };
 
         match read_lines {
-            Ok(lines) => Ok(Request { state: Raw(lines) }),
+            Ok(lines) => Ok(RequestHandler { state: Raw(lines) }),
             Err(_) => Err(AppError::new("Error at reading request")),
         }
     }
@@ -33,21 +32,40 @@ impl Request<Init> {
 
 impl RequestState for Init {}
 impl RequestState for Raw {}
-impl RequestState for Parsed {}
-impl RequestState for Handled {}
+impl RequestState for Parse {}
+impl RequestState for Exec {}
 
-struct Raw(String);
+pub struct Raw(String);
 
-impl Request<Raw> {
-    fn parse(self) -> AppResult<Request<Parsed>> {
-        // tool -> [deps]
+impl RequestHandler<Raw> {
+    pub fn parse(self) -> AppResult<RequestHandler<Parse>> {
+        let raw_line = self.state.0;
+        let line = Parsing::init(raw_line).split_by_eq()?.parse()?.take();
+
+        Ok(RequestHandler {
+            state: Parse { line },
+        })
+    }
+}
+
+impl RequestHandler<Parse> {
+    pub fn handle(self) -> AppResult<RequestHandler<Exec>> {
+        let req = self.state.line;
+        match req.tool {
+            Tool::Inspect => {
+                // check crates to validate
+                // check gh for release notes
+                // use agent for summary
+            }
+            Tool::Info => {}
+            Tool::Invalid => {}
+        }
         todo!()
     }
 }
 
-struct Parsed {
-    tool: Tool,
-    deps: Vec<Dependency>,
+pub struct Parse {
+    line: ParsedLine,
 }
 
 #[derive(Debug)]
@@ -76,11 +94,22 @@ struct Parsing<P: ParsingStep> {
     inner: P,
 }
 
+struct ParseStart;
+impl ParsingStep for ParseStart {}
+
+impl Parsing<ParseStart> {
+    fn init(raw_line: String) -> Parsing<RawLine> {
+        Parsing {
+            inner: RawLine(raw_line),
+        }
+    }
+}
+
 struct RawLine(String);
 impl ParsingStep for RawLine {}
 
 impl Parsing<RawLine> {
-    fn split_by_eq(self) -> AppResult<Split> {
+    fn split_by_eq(self) -> AppResult<Parsing<Split>> {
         let mut split = self
             .inner
             .0
@@ -95,7 +124,9 @@ impl Parsing<RawLine> {
         };
 
         match split.len() {
-            2 => Ok(Split((tool_raw, deps_raw))),
+            2 => Ok(Parsing {
+                inner: Split((tool_raw, deps_raw)),
+            }),
             _ => Err(AppError::new("Invalid result of split")),
         }
     }
@@ -105,7 +136,7 @@ struct Split((String, String));
 impl ParsingStep for Split {}
 
 impl Parsing<Split> {
-    fn parse(self) -> AppResult<ParsedLine> {
+    fn parse(self) -> AppResult<Parsing<ParsedLine>> {
         let (raw_tool, raw_deps) = self.inner.0;
         let tool = Tool::from_str(&raw_tool).map_err(|_| AppError::new("Invalid tool used"))?;
         let mut deps = Vec::new();
@@ -121,12 +152,21 @@ impl Parsing<Split> {
             }
         }
 
-        Ok(ParsedLine { tool, deps })
+        Ok(Parsing {
+            inner: ParsedLine { tool, deps },
+        })
     }
 }
 
+#[derive(Debug)]
 struct ParsedLine {
     tool: Tool,
     deps: Vec<Dependency>,
 }
 impl ParsingStep for ParsedLine {}
+
+impl Parsing<ParsedLine> {
+    fn take(self) -> ParsedLine {
+        self.inner
+    }
+}

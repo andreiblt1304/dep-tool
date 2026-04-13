@@ -6,7 +6,10 @@ use std::{
     sync::Arc,
 };
 
-use api::error::{AppError, AppResult};
+use api::{
+    error::{AppError, AppResult},
+    request::RequestHandler,
+};
 use tokio::sync::Mutex;
 use tool::Tool;
 
@@ -139,16 +142,7 @@ async fn handle_connection(
     mut stream: TcpStream,
 ) -> AppResult<()> {
     let buf_reader = BufReader::new(&stream);
-    let request_line = ToolRequest::from_reader(buf_reader)?;
-    let client_lock = client.lock().await;
-    let tool_request_map = ToolReqMap::split_to_kv(request_line)?;
-
-    //for (k, v) in tool_request_map {
-    //    let url =
-    //    //let crates_res = self.g
-    //}
-
-    println!("{:?}", tool_request_map);
+    let parsed_request = RequestHandler::from_reader(buf_reader)?.parse()?;
 
     //stream
     //    .write_all(client_res.as_bytes())
