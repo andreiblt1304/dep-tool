@@ -38,7 +38,7 @@ pub struct CrateInfo {
 }
 
 impl CrateInfo {
-    fn new_from_res(res: CratesIOResponse) -> Self {
+    pub fn new_from_res(res: CratesIOResponse) -> Self {
         Self {
             updated_at: res.inner_crate.updated_at,
             max_version: res.inner_crate.max_version,

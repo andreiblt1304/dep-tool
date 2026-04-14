@@ -6,8 +6,8 @@ use crate::error::{AppError, AppResult};
 
 #[derive(Debug)]
 pub struct Dependency {
-    name: String,
-    version: String,
+    pub name: String,
+    pub version: String,
 }
 
 impl Dependency {
