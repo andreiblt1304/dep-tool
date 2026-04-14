@@ -8,7 +8,7 @@ use std::{
 
 use api::{
     error::{AppError, AppResult},
-    request::RequestHandler,
+    types::request::RequestHandler,
 };
 use tokio::sync::Mutex;
 use tool::Tool;
