@@ -1,4 +1,4 @@
-use std::{error::Error, ops::Add, str::FromStr};
+use std::{error::Error, ffi::os_str::Display, fmt, ops::Add, str::FromStr};
 
 use axum::http::{HeaderMap, HeaderValue};
 use chrono::DateTime;
@@ -147,14 +147,15 @@ impl FromStr for Version {
     }
 }
 
-impl Version {
-    pub fn to_string(&self) -> String {
-        String::from(
+impl fmt::Display for Version {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(
+            f,
+            "{}",
             self.major.to_string() + "." + &self.minor.to_string() + "." + &self.patch.to_string(),
         )
     }
 }
-
 fn parse_releases(split: Vec<&str>) -> Result<(u32, u32, u32), String> {
     let major = match split.first() {
         Some(v) => v.chars().filter(|c| c.is_numeric()).collect::<String>(),
