@@ -27,7 +27,7 @@ impl GhResource {
     }
 }
 
-fn build_request(client: &reqwest::Client, secret: &String, url: &String) -> RequestBuilder {
+fn build_request(client: &reqwest::Client, secret: &String, url: &str) -> RequestBuilder {
     let (gh_header_key, gh_header_val) = GH_HEADER;
     let mut header_map = HeaderMap::new();
     header_map.insert(ACCEPT, HeaderValue::from_str(ACCEPT_HEADER_VAL).unwrap());
@@ -72,16 +72,16 @@ pub async fn fetch_tags(
 #[derive(Deserialize, Debug, Default)]
 pub struct ReleaseResponse {
     url: String,
-    html_url: String,
+    //html_url: String,
     id: u64,
-    author: Author,
+    //author: Author,
     #[serde(rename(deserialize = "tag_name"))]
     version: String,
-    target_commitish: String,
+    //target_commitish: String,
     name: String,
     published_at: String, // serde with flag
-    tarball_url: String,
-    zipball_url: String,
+    //tarball_url: String,
+    //zipball_url: String,
     body: String,
 }
 
@@ -89,15 +89,15 @@ pub struct ReleaseResponse {
 #[serde(try_from = "ReleaseResponse")]
 pub struct ReleaseData {
     pub url: String,
-    pub html_url: String,
+    //pub html_url: String,
     pub id: u64,
-    pub author: Author,
+    //pub author: Author,
     pub version: Version,
-    pub target_commitish: String,
+    //pub target_commitish: String,
     pub name: String,
     pub published_at: String, // serde with flag
-    pub tarball_url: String,
-    pub zipball_url: String,
+    //pub tarball_url: String,
+    //pub zipball_url: String,
     pub body: String,
 }
 
@@ -109,15 +109,15 @@ impl TryFrom<ReleaseResponse> for ReleaseData {
             .map_err(|_| AppError::new("Invalid tag version"))?;
         Ok(Self {
             url: r.url,
-            html_url: r.html_url,
+            //html_url: r.html_url,
             id: r.id,
-            author: r.author,
+            //author: r.author,
             version,
-            target_commitish: r.target_commitish,
+            //target_commitish: r.target_commitish,
             name: r.name,
             published_at: r.published_at,
-            tarball_url: r.tarball_url,
-            zipball_url: r.zipball_url,
+            //tarball_url: r.tarball_url,
+            //zipball_url: r.zipball_url,
             body: r.body,
         })
     }
