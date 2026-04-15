@@ -1,6 +1,7 @@
 use reqwest::Client;
 use std::collections::HashMap;
-use std::sync::{Arc, RwLock};
+use std::sync::Arc;
+use tokio::sync::RwLock;
 
 pub type SecretCache = Arc<RwLock<HashMap<String, String>>>;
 

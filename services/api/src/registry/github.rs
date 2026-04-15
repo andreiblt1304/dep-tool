@@ -7,7 +7,7 @@ use serde::Deserialize;
 
 use crate::error::{AppError, AppResult};
 
-pub const GH_BASE_URL: &str = "https://api.github.com";
+pub const GH_BASE_URL: &str = "https://api.github.com/repos";
 pub const GH_HEADER: (&str, &str) = ("X-GitHub-Api-Version", "2026-03-10");
 pub const ACCEPT_HEADER_VAL: &str = "application/vnd.github+json";
 
@@ -202,6 +202,8 @@ pub async fn fetch_releases(
         repo_sufix,
         GhResource::Releases.as_str()
     );
+
+    println!("{url}");
     let response = build_request(client, secret, &url)
         .send()
         .await

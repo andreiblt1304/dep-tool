@@ -10,7 +10,7 @@ use crate::{
     },
     state::AppState,
     types::parsing::ParsedLine,
-    vault::GH_SECRET,
+    vault::{GH_SECRET, get_gh_secret},
 };
 const CRATES_URL: &str = "https://crates.io/api/v1/crates";
 
@@ -60,20 +60,12 @@ pub struct Github {
 }
 
 impl Query<Github> {
-    pub async fn query_github(self, state: Arc<Mutex<AppState>>) -> AppResult<Query<Result>> {
-        let guard = state.lock().await;
-        let secrets_guard = guard
-            .secrets
-            .read()
-            .map_err(|e| AppError::new(format!("Error at retrieving app secrets: {}", e)))?;
-
-        let Some(gh_secret) = secrets_guard.get(GH_SECRET) else {
-            return Err(AppError::new("GH secret not found"));
-        };
+    pub async fn query_github(self, state: Arc<AppState>) -> AppResult<Query<Result>> {
+        let gh_secret = get_gh_secret(&state.clone()).await?;
         let mut releases_map = HashMap::with_capacity(self.state.crates.len());
         for cr in self.state.crates.iter() {
-            let url = cr.repository.clone() + "/" + "releases";
-            let releases = fetch_releases(&guard.client, gh_secret, &url).await?;
+            let url = cr.repository.clone();
+            let releases = fetch_releases(&state.client, &gh_secret, &url).await?;
             releases_map.insert(cr.name.clone(), releases);
         }
 

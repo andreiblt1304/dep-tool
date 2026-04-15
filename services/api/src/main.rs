@@ -24,7 +24,7 @@ async fn main() -> AppResult<()> {
         .map_err(|_| AppError::new("Error at binding TCP listener"))?;
     println!("Server bind to 127.0.0.1:7878");
 
-    let arc = Arc::new(Mutex::new(app_state));
+    let arc = Arc::new(app_state);
 
     while let Some(stream) = listener.incoming().next() {
         let stream =
@@ -141,7 +141,7 @@ impl ToolReqMap {
     }
 }
 
-async fn handle_connection(state: Arc<Mutex<AppState>>, mut stream: TcpStream) -> AppResult<()> {
+async fn handle_connection(state: Arc<AppState>, mut stream: TcpStream) -> AppResult<()> {
     let buf_reader = BufReader::new(&stream);
     let parsed_request = RequestHandler::from_reader(buf_reader)?
         .parse()?
@@ -149,7 +149,7 @@ async fn handle_connection(state: Arc<Mutex<AppState>>, mut stream: TcpStream) -
         .await?
         .take();
 
-    println!("{:?}", parsed_request);
+    eprintln!("{:?}", parsed_request);
 
     //stream
     //    .write_all(client_res.as_bytes())

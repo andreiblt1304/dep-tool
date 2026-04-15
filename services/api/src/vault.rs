@@ -6,7 +6,7 @@ use crate::{
     state::AppState,
 };
 
-pub const VAULT_GH_PATH: &str = "/v1/secret/data/deptool";
+pub const VAULT_GH_PATH: &str = "/v1/secret/data/dep-tool";
 pub const GH_SECRET: &str = "gh";
 
 #[derive(Deserialize, Debug)]
@@ -27,7 +27,7 @@ async fn fetch_gh_api_key(state: &AppState) -> AppResult<VaultData> {
         .header("X-Vault-Token", &state.vault_token)
         .send()
         .await
-        .map_err(|_| AppError::new("Err at Vault secrets request"))?;
+        .map_err(|e| AppError::new(format!("Err at Vault secrets request: {}", e)))?;
 
     let status_code = response.status();
     let json = response
@@ -44,7 +44,7 @@ async fn fetch_gh_api_key(state: &AppState) -> AppResult<VaultData> {
 }
 
 pub async fn get_gh_secret(state: &AppState) -> AppResult<String> {
-    if let Ok(Some(gh_secret)) = cache_get(state, GH_SECRET).await {
+    if let Ok(gh_secret) = cache_get(state, GH_SECRET).await {
         return Ok(gh_secret);
     }
 
@@ -56,20 +56,20 @@ pub async fn get_gh_secret(state: &AppState) -> AppResult<String> {
     Ok(gh_secret.cloned().unwrap())
 }
 
-async fn cache_get(state: &AppState, key: &str) -> AppResult<Option<String>> {
+async fn cache_get(state: &AppState, key: &str) -> AppResult<String> {
     let cache = state
         .secrets
         .read()
-        .map_err(|_| AppError::new("Err at locking state during cache_get"))?;
+        .await
+        .get(key)
+        .cloned()
+        .ok_or_else(|| AppError::new("Err at locking state during cache_get"))?;
 
-    Ok(cache.get(key).cloned())
+    Ok(cache)
 }
 
 async fn save_to_cache(state: &AppState, data: &VaultData) -> AppResult<()> {
-    let mut cache = state
-        .secrets
-        .write()
-        .map_err(|_| AppError::new("Err at reading state"))?;
+    let mut cache = state.secrets.write().await;
 
     for (k, v) in data.data.iter() {
         cache.insert(k.clone(), v.clone());

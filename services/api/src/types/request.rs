@@ -59,16 +59,12 @@ pub struct Parse {
     line: ParsedLine,
 }
 impl RequestHandler<Parse> {
-    pub async fn handle(
-        self,
-        state: Arc<Mutex<AppState>>,
-    ) -> AppResult<RequestHandler<ExecResult>> {
-        let guard = state.lock().await;
+    pub async fn handle(self, state: Arc<AppState>) -> AppResult<RequestHandler<ExecResult>> {
         let req = self.state.line;
         match req.tool {
             Tool::Inspect => {
                 let res = Query::new(req)
-                    .query_crates(&guard.client)
+                    .query_crates(&state.client)
                     .await?
                     .query_github(state.clone())
                     .await?
