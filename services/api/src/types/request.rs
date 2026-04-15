@@ -1,21 +1,26 @@
 use std::{
+    collections::HashMap,
     io::{BufRead, BufReader},
     net::TcpStream,
+    sync::Arc,
 };
 
+use tokio::sync::Mutex;
 use tool::Tool;
 
 use crate::{
     error::{AppError, AppResult},
-    types::parsing::{ParsedLine, parse_request_line},
+    state::AppState,
+    types::{
+        handle::Query,
+        parsing::{ParsedLine, parse_request_line},
+    },
 };
 
 pub struct RequestHandler<R: RequestState> {
     state: R,
 }
 pub trait RequestState {}
-
-pub struct Exec;
 
 pub struct Init {}
 
@@ -35,7 +40,7 @@ impl RequestHandler<Init> {
 impl RequestState for Init {}
 impl RequestState for Raw {}
 impl RequestState for Parse {}
-impl RequestState for Exec {}
+impl RequestState for ExecResult {}
 
 pub struct Raw(String);
 
@@ -50,22 +55,42 @@ impl RequestHandler<Raw> {
     }
 }
 
+pub struct Parse {
+    line: ParsedLine,
+}
 impl RequestHandler<Parse> {
-    pub fn handle(self) -> AppResult<RequestHandler<Exec>> {
+    pub async fn handle(
+        self,
+        state: Arc<Mutex<AppState>>,
+    ) -> AppResult<RequestHandler<ExecResult>> {
+        let guard = state.lock().await;
         let req = self.state.line;
         match req.tool {
             Tool::Inspect => {
-                // check crates to validate
-                // check gh for release notes
-                // use agent for summary
+                let res = Query::new(req)
+                    .query_crates(&guard.client)
+                    .await?
+                    .query_github(state.clone())
+                    .await?
+                    .take();
+
+                return Ok(RequestHandler {
+                    state: ExecResult { inner: res },
+                });
             }
-            Tool::Info => {}
-            Tool::Invalid => {}
+            // TODO: continue matching
+            _ => {
+                panic!()
+            }
         }
-        todo!()
     }
 }
 
-pub struct Parse {
-    line: ParsedLine,
+pub struct ExecResult {
+    inner: HashMap<String, String>,
+}
+impl RequestHandler<ExecResult> {
+    pub fn take(self) -> HashMap<String, String> {
+        self.state.inner
+    }
 }

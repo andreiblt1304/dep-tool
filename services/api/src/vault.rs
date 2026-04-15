@@ -7,7 +7,7 @@ use crate::{
 };
 
 pub const VAULT_GH_PATH: &str = "/v1/secret/data/deptool";
-const GH_SECRET: &str = "gh";
+pub const GH_SECRET: &str = "gh";
 
 #[derive(Deserialize, Debug)]
 pub struct VaultData {

@@ -31,6 +31,7 @@ pub struct Version {
 
 #[derive(Eq, PartialEq, Debug, Default, Clone)]
 pub struct CrateInfo {
+    pub name: String,
     pub updated_at: String,
     pub max_version: String,
     pub repository: String,
@@ -40,6 +41,7 @@ pub struct CrateInfo {
 impl CrateInfo {
     pub fn new_from_res(res: CratesIOResponse) -> Self {
         Self {
+            name: res.inner_crate.name,
             updated_at: res.inner_crate.updated_at,
             max_version: res.inner_crate.max_version,
             repository: res.inner_crate.repository,

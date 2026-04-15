@@ -88,17 +88,17 @@ pub struct ReleaseResponse {
 #[derive(Deserialize, Debug, Default)]
 #[serde(try_from = "ReleaseResponse")]
 pub struct ReleaseData {
-    url: String,
-    html_url: String,
-    id: u64,
-    author: Author,
-    version: Version,
-    target_commitish: String,
-    name: String,
-    published_at: String, // serde with flag
-    tarball_url: String,
-    zipball_url: String,
-    body: String,
+    pub url: String,
+    pub html_url: String,
+    pub id: u64,
+    pub author: Author,
+    pub version: Version,
+    pub target_commitish: String,
+    pub name: String,
+    pub published_at: String, // serde with flag
+    pub tarball_url: String,
+    pub zipball_url: String,
+    pub body: String,
 }
 
 impl TryFrom<ReleaseResponse> for ReleaseData {
@@ -144,6 +144,14 @@ impl FromStr for Version {
             minor,
             patch,
         })
+    }
+}
+
+impl Version {
+    pub fn to_string(&self) -> String {
+        String::from(
+            self.major.to_string() + "." + &self.minor.to_string() + "." + &self.patch.to_string(),
+        )
     }
 }
 
