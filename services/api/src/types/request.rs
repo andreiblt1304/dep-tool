@@ -5,7 +5,6 @@ use std::{
     sync::Arc,
 };
 
-use tokio::sync::Mutex;
 use tool::Tool;
 
 use crate::{
@@ -70,9 +69,9 @@ impl RequestHandler<Parse> {
                     .await?
                     .take();
 
-                return Ok(RequestHandler {
+                Ok(RequestHandler {
                     state: ExecResult { inner: res },
-                });
+                })
             }
             // TODO: continue matching
             _ => {

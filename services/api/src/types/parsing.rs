@@ -95,7 +95,7 @@ impl Parsing<Split> {
 }
 
 #[derive(Debug)]
-pub(crate) struct ParsedLine {
+pub struct ParsedLine {
     pub(crate) tool: Tool,
     pub(crate) deps: Vec<Dependency>,
 }

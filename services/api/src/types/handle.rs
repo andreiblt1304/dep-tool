@@ -1,7 +1,5 @@
 use std::{collections::HashMap, sync::Arc};
 
-use tokio::sync::Mutex;
-
 use crate::{
     error::{AppError, AppResult},
     registry::{
@@ -10,7 +8,7 @@ use crate::{
     },
     state::AppState,
     types::parsing::ParsedLine,
-    vault::{GH_SECRET, get_gh_secret},
+    vault::get_gh_secret,
 };
 const CRATES_URL: &str = "https://crates.io/api/v1/crates";
 
@@ -60,7 +58,7 @@ pub struct Github {
 }
 
 impl Query<Github> {
-    pub async fn query_github(self, state: Arc<AppState>) -> AppResult<Query<Result>> {
+    pub async fn query_github(self, state: Arc<AppState>) -> AppResult<Query<HandleResult>> {
         let gh_secret = get_gh_secret(&state.clone()).await?;
         let mut releases_map = HashMap::with_capacity(self.state.crates.len());
         for cr in self.state.crates.iter() {
@@ -85,17 +83,17 @@ impl Query<Github> {
 
         Ok(Query {
             input: self.input,
-            state: Result { inner: result },
+            state: HandleResult { inner: result },
         })
     }
 }
 
 // type for crate name
-pub struct Result {
+pub struct HandleResult {
     inner: HashMap<String, String>,
 }
 
-impl Query<Result> {
+impl Query<HandleResult> {
     pub fn take(self) -> HashMap<String, String> {
         self.state.inner
     }
