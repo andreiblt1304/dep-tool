@@ -8,7 +8,7 @@ use crate::{
     },
     state::AppState,
     types::parsing::ParsedLine,
-    vault::get_gh_secret,
+    vault::{GithubSecret, get_gh_secret, get_secret},
 };
 const CRATES_URL: &str = "https://crates.io/api/v1/crates";
 
@@ -59,7 +59,7 @@ pub struct Github {
 
 impl Query<Github> {
     pub async fn query_github(self, state: Arc<AppState>) -> AppResult<Query<HandleResult>> {
-        let gh_secret = get_gh_secret(&state.clone()).await?;
+        let gh_secret = get_secret::<GithubSecret>(&state.clone()).await?;
         let mut releases_map = HashMap::with_capacity(self.state.crates.len());
         for cr in self.state.crates.iter() {
             let url = cr.repository.clone();

@@ -19,7 +19,49 @@ pub struct VaultResponse {
     pub data: VaultData,
 }
 
-async fn fetch_gh_api_key(state: &AppState) -> AppResult<VaultData> {
+pub trait VaultSecret {
+    type Value;
+    const KEY: &str;
+
+    fn parse(raw: String) -> AppResult<Self::Value>;
+}
+
+pub struct GithubSecret;
+impl VaultSecret for GithubSecret {
+    type Value = String;
+    const KEY: &str = "gh";
+
+    fn parse(raw: String) -> AppResult<Self::Value> {
+        Ok(raw)
+    }
+}
+
+pub struct OpenAiSecret {}
+
+impl VaultSecret for OpenAiSecret {
+    type Value = String;
+    const KEY: &str = "openai";
+
+    fn parse(raw: String) -> AppResult<Self::Value> {
+        Ok(raw)
+    }
+}
+
+pub async fn get_secret<S: VaultSecret>(state: &AppState) -> AppResult<S::Value> {
+    let cache_key = S::KEY;
+    if let Ok(secret) = cache_get(state, GH_SECRET).await {
+        return S::parse(secret);
+    }
+
+    let vault_data = fetch_secrets(state).await?;
+    save_to_cache(state, &vault_data).await?;
+
+    let secret = vault_data.data.get(cache_key);
+
+    S::parse(secret.cloned().unwrap())
+}
+
+async fn fetch_secrets(state: &AppState) -> AppResult<VaultData> {
     let url = format!("{}{}", state.vault_addr, VAULT_GH_PATH);
     let response = state
         .client
@@ -41,19 +83,6 @@ async fn fetch_gh_api_key(state: &AppState) -> AppResult<VaultData> {
             status_code, e
         ))
     })
-}
-
-pub async fn get_gh_secret(state: &AppState) -> AppResult<String> {
-    if let Ok(gh_secret) = cache_get(state, GH_SECRET).await {
-        return Ok(gh_secret);
-    }
-
-    let vault_data = fetch_gh_api_key(state).await?;
-    save_to_cache(state, &vault_data).await?;
-
-    let gh_secret = vault_data.data.get(GH_SECRET);
-
-    Ok(gh_secret.cloned().unwrap())
 }
 
 async fn cache_get(state: &AppState, key: &str) -> AppResult<String> {
