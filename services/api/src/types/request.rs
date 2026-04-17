@@ -1,10 +1,6 @@
-use std::{
-    collections::HashMap,
-    io::{BufRead, BufReader},
-    net::TcpStream,
-    sync::Arc,
-};
+use std::{collections::HashMap, sync::Arc};
 
+use tokio::io::{AsyncBufRead, AsyncBufReadExt};
 use tool::Tool;
 
 use crate::{
@@ -24,15 +20,23 @@ pub trait RequestState {}
 pub struct Init {}
 
 impl RequestHandler<Init> {
-    pub fn from_reader(reader: BufReader<&TcpStream>) -> AppResult<RequestHandler<Raw>> {
-        let Some(read_lines) = reader.lines().next() else {
-            return Err(AppError::new("Empty request"));
-        };
+    pub async fn from_reader<R>(reader: &mut R) -> AppResult<RequestHandler<Raw>>
+    where
+        R: AsyncBufRead + Unpin,
+    {
+        let mut line = String::new();
+        let bytes_read = reader
+            .read_line(&mut line)
+            .await
+            .map_err(|e| AppError::new(format!("Error at reading request: {}", e)))?;
 
-        match read_lines {
-            Ok(lines) => Ok(RequestHandler { state: Raw(lines) }),
-            Err(_) => Err(AppError::new("Error at reading request")),
+        if bytes_read == 0 {
+            return Err(AppError::new("Empty request"));
         }
+
+        let line = line.trim_end_matches(&['\r', '\n'][..]).to_string();
+
+        Ok(RequestHandler { state: Raw(line) })
     }
 }
 

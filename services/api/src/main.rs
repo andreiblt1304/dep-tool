@@ -1,14 +1,14 @@
-use std::{
-    io::BufReader,
-    net::{TcpListener, TcpStream},
-    sync::Arc,
-};
+use std::sync::Arc;
 
 use api::{
     config::AppConfig,
     error::{AppError, AppResult},
     state::AppState,
     types::{agent::AgentRequest, request::RequestHandler},
+};
+use tokio::{
+    io::{AsyncWriteExt, BufReader},
+    net::{TcpListener, TcpStream},
 };
 
 #[tokio::main]
@@ -17,14 +17,17 @@ async fn main() -> AppResult<()> {
     let app_config = AppConfig::from_env();
     let app_state = AppState::new(req_client, app_config.vault_addr, app_config.vault_token);
     let listener = TcpListener::bind("127.0.0.1:7878")
+        .await
         .map_err(|_| AppError::new("Error at binding TCP listener"))?;
     println!("Server bind to 127.0.0.1:7878");
 
     let arc = Arc::new(app_state);
 
-    while let Some(stream) = listener.incoming().next() {
-        let stream =
-            stream.map_err(|e| AppError::new(format!("Error at stream parsing, {}", e)))?;
+    loop {
+        let (stream, _) = listener
+            .accept()
+            .await
+            .map_err(|e| AppError::new(format!("Error at stream parsing, {}", e)))?;
 
         let new_arc = arc.clone();
         tokio::spawn(async move {
@@ -33,13 +36,13 @@ async fn main() -> AppResult<()> {
             }
         });
     }
-
-    Ok(())
 }
 
-async fn handle_connection(state: Arc<AppState>, mut stream: TcpStream) -> AppResult<()> {
-    let buf_reader = BufReader::new(&stream);
-    let response = RequestHandler::from_reader(buf_reader)?
+async fn handle_connection(state: Arc<AppState>, stream: TcpStream) -> AppResult<()> {
+    let (read_half, mut write_half) = stream.into_split();
+    let mut buf_reader = BufReader::new(read_half);
+    let response = RequestHandler::from_reader(&mut buf_reader)
+        .await?
         .parse()?
         .handle(state.clone())
         .await?
@@ -49,11 +52,8 @@ async fn handle_connection(state: Arc<AppState>, mut stream: TcpStream) -> AppRe
         .await?
         .response();
 
-    eprintln!("{:?}", agent_response);
-
-    //stream
-    //    .write_all(client_res.as_bytes())
-    //    .map_err(|e| AppError::new(format!("Error at writing stream: {}", e)))
-    //
-    Ok(())
+    write_half
+        .write_all(agent_response.as_bytes())
+        .await
+        .map_err(|e| AppError::new(format!("Error at writing stream: {}", e)))
 }
