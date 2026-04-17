@@ -2,10 +2,12 @@ use serde::Deserialize;
 use std::collections::HashMap;
 
 use crate::{
-    error::{AppError, AppResult},
+    error::{AppError, AppResult, VaultError},
     state::AppState,
 };
 
+use AppError::Vault;
+use VaultError::*;
 pub const VAULT_GH_PATH: &str = "/v1/secret/data/dep-tool";
 pub const GH_SECRET: &str = "gh";
 
@@ -69,22 +71,18 @@ async fn fetch_secrets(state: &AppState) -> AppResult<VaultData> {
         .header("X-Vault-Token", &state.vault_token)
         .send()
         .await
-        .map_err(|e| AppError::new(format!("Err at Vault secrets request: {}", e)))?;
+        .map_err(|e| Vault(SecretsFetch(e.to_string())))?;
 
-    let status_code = response.status();
     let json = response
         .json::<VaultResponse>()
         .await
-        .map_err(|_| AppError::new("Err at parsing Vault as JSON"));
+        .map_err(|e| Vault(SecretsParse(e.to_string())));
 
-    json.map(|body| body.data).map_err(|e| {
-        AppError::new(format!(
-            "Err at parsing Vault response, {}, {}",
-            status_code, e
-        ))
-    })
+    json.map(|body| body.data)
+        .map_err(|e| Vault(SecretsData(e.to_string())))
 }
 
+// TODO: type for String
 async fn cache_get(state: &AppState, key: &str) -> AppResult<String> {
     let cache = state
         .secrets
@@ -92,7 +90,7 @@ async fn cache_get(state: &AppState, key: &str) -> AppResult<String> {
         .await
         .get(key)
         .cloned()
-        .ok_or_else(|| AppError::new("Err at locking state during cache_get"))?;
+        .ok_or_else(|| Vault(CacheStateLock))?;
 
     Ok(cache)
 }
