@@ -1,4 +1,4 @@
-use std::{error::Error, ffi::os_str::Display, fmt, ops::Add, str::FromStr};
+use std::{error::Error, fmt, ops::Add, str::FromStr};
 
 use axum::http::{HeaderMap, HeaderValue};
 use chrono::DateTime;
@@ -12,16 +12,12 @@ pub const GH_HEADER: (&str, &str) = ("X-GitHub-Api-Version", "2026-03-10");
 pub const ACCEPT_HEADER_VAL: &str = "application/vnd.github+json";
 
 enum GhResource {
-    Tags,
-    Issues,
     Releases,
 }
 
 impl GhResource {
     pub fn as_str(&self) -> &str {
         match self {
-            Self::Tags => "/tags",
-            Self::Issues => "/issues",
             Self::Releases => "/releases",
         }
     }
@@ -37,51 +33,14 @@ fn build_request(client: &reqwest::Client, secret: &String, url: &str) -> Reques
     client.get(url).headers(header_map).bearer_auth(secret)
 }
 
-#[derive(Deserialize, Debug)]
-pub struct TagData {
-    pub name: String,
-    zipball_url: String,
-    tarball_url: String,
-    commit: TagCommit,
-    node_id: String,
-}
-
-#[derive(Deserialize, Debug)]
-pub struct TagCommit {
-    sha: String,
-    url: String,
-}
-
-pub async fn fetch_tags(
-    client: &reqwest::Client,
-    secret: &String,
-    repo_url: &str,
-) -> AppResult<Vec<TagData>> {
-    let url = format!("{}{}{}", GH_BASE_URL, repo_url, GhResource::Tags.as_str());
-    let response = build_request(client, secret, &url)
-        .send()
-        .await
-        .map_err(|e| AppError::new(e.to_string()))?;
-
-    response
-        .json::<Vec<TagData>>()
-        .await
-        .map_err(|e| AppError::new(e.to_string()))
-}
-
 #[derive(Deserialize, Debug, Default)]
 pub struct ReleaseResponse {
     url: String,
-    //html_url: String,
     id: u64,
-    //author: Author,
     #[serde(rename(deserialize = "tag_name"))]
     version: String,
-    //target_commitish: String,
     name: String,
     published_at: String, // serde with flag
-    //tarball_url: String,
-    //zipball_url: String,
     body: String,
 }
 
@@ -89,15 +48,10 @@ pub struct ReleaseResponse {
 #[serde(try_from = "ReleaseResponse")]
 pub struct ReleaseData {
     pub url: String,
-    //pub html_url: String,
     pub id: u64,
-    //pub author: Author,
     pub version: Version,
-    //pub target_commitish: String,
     pub name: String,
     pub published_at: String, // serde with flag
-    //pub tarball_url: String,
-    //pub zipball_url: String,
     pub body: String,
 }
 
@@ -109,15 +63,10 @@ impl TryFrom<ReleaseResponse> for ReleaseData {
             .map_err(|_| AppError::new("Invalid tag version"))?;
         Ok(Self {
             url: r.url,
-            //html_url: r.html_url,
             id: r.id,
-            //author: r.author,
             version,
-            //target_commitish: r.target_commitish,
             name: r.name,
             published_at: r.published_at,
-            //tarball_url: r.tarball_url,
-            //zipball_url: r.zipball_url,
             body: r.body,
         })
     }
@@ -181,13 +130,6 @@ fn parse_releases(split: Vec<&str>) -> Result<(u32, u32, u32), String> {
         .map_err(|_| "Patch release not valid number")?;
 
     Ok((major, minor, patch))
-}
-
-#[derive(Deserialize, Debug, Default)]
-pub struct Author {
-    id: u64,
-    url: String,
-    html_url: String,
 }
 
 pub async fn fetch_releases(
