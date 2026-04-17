@@ -1,8 +1,10 @@
 use std::sync::Arc;
 
+use ApiError::*;
+use AppError::Api;
 use api::{
     config::AppConfig,
-    error::{AppError, AppResult},
+    error::{ApiError, AppError, AppResult},
     pipeline::{agent::AgentRequest, request::RequestHandler},
     state::AppState,
 };
@@ -18,7 +20,7 @@ async fn main() -> AppResult<()> {
     let app_state = AppState::new(req_client, app_config.vault_addr, app_config.vault_token);
     let listener = TcpListener::bind("127.0.0.1:7878")
         .await
-        .map_err(|_| AppError::new("Error at binding TCP listener"))?;
+        .map_err(|_| Api(TcpBinding))?;
     println!("Server bind to 127.0.0.1:7878");
 
     let arc = Arc::new(app_state);
@@ -27,7 +29,7 @@ async fn main() -> AppResult<()> {
         let (stream, _) = listener
             .accept()
             .await
-            .map_err(|e| AppError::new(format!("Error at stream parsing, {}", e)))?;
+            .map_err(|e| Api(StreamParsing(e.to_string())))?;
 
         let new_arc = arc.clone();
         tokio::spawn(async move {
@@ -58,5 +60,5 @@ async fn handle_connection(state: Arc<AppState>, stream: TcpStream) -> AppResult
     write_half
         .write_all(agent_response.as_bytes())
         .await
-        .map_err(|e| AppError::new(format!("Error at writing stream: {}", e)))
+        .map_err(|e| Api(StreamWriting(e.to_string())))
 }

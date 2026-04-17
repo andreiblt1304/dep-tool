@@ -3,6 +3,8 @@ pub type AppResult<T> = Result<T, AppError>;
 #[derive(Debug, thiserror::Error)]
 pub enum AppError {
     #[error(transparent)]
+    Api(#[from] ApiError),
+    #[error(transparent)]
     Vault(#[from] VaultError),
     #[error(transparent)]
     Github(#[from] GithubError),
@@ -12,6 +14,20 @@ pub enum AppError {
     Agent(#[from] AgentError),
     #[error(transparent)]
     Handler(#[from] HandlerError),
+    #[error(transparent)]
+    Parser(#[from] ParserError),
+    #[error(transparent)]
+    Request(#[from] RequestError),
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum ApiError {
+    #[error("Error at binding TCP listener")]
+    TcpBinding,
+    #[error("Error at stream parsing: {}", .0)]
+    StreamParsing(String),
+    #[error("Error at stream writing: {}", .0)]
+    StreamWriting(String),
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -86,4 +102,22 @@ pub enum HandlerError {
     FetchError(String),
     #[error("Error at parsing to response type: {}", .0)]
     ParseError(String),
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum ParserError {
+    #[error("Invalid format of dependency key value")]
+    InvalidDepFormat,
+    #[error("Invalid split result")]
+    InvalidSplitResult,
+    #[error("Invalid tool type")]
+    InvalidTool,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum RequestError {
+    #[error("Error at reading request: {}", .0)]
+    InvalidRequest(String),
+    #[error("Empty request")]
+    EmptyRequest,
 }

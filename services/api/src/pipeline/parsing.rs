@@ -1,8 +1,10 @@
 use std::str::FromStr;
 
+use AppError::Parser;
+use ParserError::*;
 use tool::Tool;
 
-use crate::error::{AppError, AppResult};
+use crate::error::{AppError, AppResult, ParserError};
 
 #[derive(Debug)]
 pub struct Dependency {
@@ -17,7 +19,7 @@ impl Dependency {
                 name: name.to_string(),
                 version: version.to_string(),
             }),
-            _ => Err(AppError::new("Invalid format of dependency key value")),
+            _ => Err(Parser(InvalidDepFormat)),
         }
     }
 }
@@ -53,14 +55,14 @@ impl Parsing<RawLine> {
 
         let (tool_raw, deps_raw) = match (split.first().cloned(), split.last().cloned()) {
             (Some(tool), Some(deps)) => (tool, deps),
-            _ => return Err(AppError::new("Invalid result of split")),
+            _ => return Err(Parser(InvalidSplitResult)),
         };
 
         match split.len() {
             2 => Ok(Parsing {
                 inner: Split((tool_raw, deps_raw)),
             }),
-            _ => Err(AppError::new("Invalid result of split")),
+            _ => return Err(Parser(InvalidSplitResult)),
         }
     }
 }
@@ -71,7 +73,7 @@ impl ParsingStep for Split {}
 impl Parsing<Split> {
     fn parse(self) -> AppResult<Parsing<ParsedLine>> {
         let (raw_tool, raw_deps) = self.inner.0;
-        let tool = Tool::from_str(&raw_tool).map_err(|_| AppError::new("Invalid tool used"))?;
+        let tool = Tool::from_str(&raw_tool).map_err(|_| Parser(InvalidTool))?;
         let mut deps = Vec::new();
 
         for raw_line in raw_deps.split('|') {
