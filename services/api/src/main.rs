@@ -3,8 +3,8 @@ use std::sync::Arc;
 use api::{
     config::AppConfig,
     error::{AppError, AppResult},
+    pipeline::{agent::AgentRequest, request::RequestHandler},
     state::AppState,
-    types::{agent::AgentRequest, request::RequestHandler},
 };
 use tokio::{
     io::{AsyncWriteExt, BufReader},
@@ -38,7 +38,10 @@ async fn main() -> AppResult<()> {
     }
 }
 
+// TODO: maybe connect all the typestates into generic APIState
 async fn handle_connection(state: Arc<AppState>, stream: TcpStream) -> AppResult<()> {
+    let connection = stream.peer_addr().unwrap();
+    log::info!("Handling {}", connection);
     let (read_half, mut write_half) = stream.into_split();
     let mut buf_reader = BufReader::new(read_half);
     let response = RequestHandler::from_reader(&mut buf_reader)
