@@ -130,6 +130,9 @@ pub async fn fetch_releases(
     secret: &String,
     repo_url: &str,
 ) -> AppResult<Vec<ReleaseData>> {
+    use AppError::Github;
+    use GithubError::*;
+
     let prefix = "https://github.com/";
     let repo_sufix = repo_url.strip_prefix(prefix).unwrap();
     let url = format!(
@@ -142,10 +145,10 @@ pub async fn fetch_releases(
     let response = build_request(client, secret, &url)
         .send()
         .await
-        .map_err(|e| AppError::Github(GithubError::FetchError(e.to_string())))?;
+        .map_err(|e| Github(FetchError(e.to_string())))?;
 
     response
         .json::<Vec<ReleaseData>>()
         .await
-        .map_err(|e| AppError::Github(GithubError::ParseError(e.to_string())))
+        .map_err(|e| Github(ParseError(e.to_string())))
 }
