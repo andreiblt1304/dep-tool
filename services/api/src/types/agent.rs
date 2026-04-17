@@ -60,6 +60,7 @@ impl AgentRequest<AgentCall> {
         }
     }
 
+    // TODO: cover edge cases
     pub async fn handle_result(self) -> AppResult<AgentRequest<AgentResponse>> {
         let api_key = get_secret::<OpenAiSecret>(&self.state.app_state).await?;
         let mut system_prompt = UPGRADE_SUMMARY_SYSTEM_PROMPT.to_string();
@@ -84,7 +85,6 @@ impl AgentRequest<AgentCall> {
             .json::<OpenAiResponse>()
             .await
             .map_err(|e| AppError::new(format!("Error at deserialasing OpenAiResponse: {}", e)))?;
-
         let text = &parsed_response
             .output
             .first()
@@ -93,6 +93,7 @@ impl AgentRequest<AgentCall> {
             .first()
             .unwrap()
             .text;
+
         Ok(AgentRequest {
             state: AgentResponse(text.clone()),
         })
