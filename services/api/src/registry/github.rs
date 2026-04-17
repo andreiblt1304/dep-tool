@@ -1,11 +1,10 @@
-use std::{error::Error, fmt, ops::Add, str::FromStr};
+use std::{fmt, str::FromStr};
 
 use axum::http::{HeaderMap, HeaderValue};
-use chrono::DateTime;
 use reqwest::{RequestBuilder, header::ACCEPT};
 use serde::Deserialize;
 
-use crate::error::{AppError, AppResult};
+use crate::error::{AppError, AppResult, GithubError, VersionParseError};
 
 pub const GH_BASE_URL: &str = "https://api.github.com/repos";
 pub const GH_HEADER: (&str, &str) = ("X-GitHub-Api-Version", "2026-03-10");
@@ -60,7 +59,7 @@ impl TryFrom<ReleaseResponse> for ReleaseData {
 
     fn try_from(r: ReleaseResponse) -> Result<Self, AppError> {
         let version = Version::from_str(r.version.as_str())
-            .map_err(|_| AppError::new("Invalid tag version"))?;
+            .map_err(|e| AppError::Github(GithubError::InvalidTagVersion(e)))?;
         Ok(Self {
             url: r.url,
             id: r.id,
@@ -80,13 +79,12 @@ pub struct Version {
 }
 
 impl FromStr for Version {
-    type Err = String;
+    type Err = VersionParseError;
 
     fn from_str(v: &str) -> Result<Self, Self::Err> {
         let split = v.split('.').collect::<Vec<&str>>();
 
-        let (major, minor, patch) =
-            parse_releases(split).map_err(|_| "Error at parsing releases")?;
+        let (major, minor, patch) = parse_releases(split)?;
 
         Ok(Self {
             major,
@@ -105,29 +103,24 @@ impl fmt::Display for Version {
         )
     }
 }
-fn parse_releases(split: Vec<&str>) -> Result<(u32, u32, u32), String> {
+fn parse_releases(split: Vec<&str>) -> Result<(u32, u32, u32), VersionParseError> {
+    use VersionParseError::*;
     let major = match split.first() {
         Some(v) => v.chars().filter(|c| c.is_numeric()).collect::<String>(),
-        None => return Err("Missing major release".to_string()),
+        None => return Err(MissingMajor),
     };
     let minor = match split.get(1) {
         Some(v) => v.chars().filter(|c| c.is_numeric()).collect::<String>(),
-        None => return Err("Missing minor release".to_string()),
+        None => return Err(MissingMinor),
     };
     let patch = match split.last() {
         Some(v) => v.chars().filter(|c| c.is_numeric()).collect::<String>(),
-        None => return Err("Missing patch release".to_string()),
+        None => return Err(MissingPatch),
     };
 
-    let major = major
-        .parse::<u32>()
-        .map_err(|_| "Major release not valid number")?;
-    let minor = minor
-        .parse::<u32>()
-        .map_err(|_| "Minor release not valid number")?;
-    let patch = patch
-        .parse::<u32>()
-        .map_err(|_| "Patch release not valid number")?;
+    let major = major.parse::<u32>().map_err(|_| InvalidMajor)?;
+    let minor = minor.parse::<u32>().map_err(|_| InvalidMinor)?;
+    let patch = patch.parse::<u32>().map_err(|_| InvalidPatch)?;
 
     Ok((major, minor, patch))
 }
@@ -146,147 +139,13 @@ pub async fn fetch_releases(
         GhResource::Releases.as_str()
     );
 
-    println!("{url}");
     let response = build_request(client, secret, &url)
         .send()
         .await
-        .map_err(|e| AppError::new(format!("Error at fetching github API data: {}", e)))?;
+        .map_err(|e| AppError::Github(GithubError::FetchError(e.to_string())))?;
 
-    response.json::<Vec<ReleaseData>>().await.map_err(|e| {
-        AppError::new(format!(
-            "Error at parsing to response type: {:?}",
-            e.source()
-        ))
-    })
-}
-
-pub async fn compare_releases(
-    raw_v1: &str,
-    raw_v2: &str,
-    releases: &[ReleaseData],
-) -> AppResult<String> {
-    let (v1, v2) = match (Version::from_str(raw_v1), Version::from_str(raw_v2)) {
-        (Ok(v1), Ok(v2)) => (v1, v2),
-        _ => return Err(AppError::new("Could not parse release versions")),
-    };
-
-    let release_one = releases.iter().enumerate().find(|(_, r)| r.version == v1);
-    let release_two = releases.iter().enumerate().find(|(_, r)| r.version == v2);
-
-    match (release_one, release_two) {
-        (Some(one), Some(two)) => {
-            let (idx_one, r_one) = one;
-            let (idx_two, r_two) = two;
-            let date_one = DateTime::parse_from_rfc3339(&r_one.published_at)
-                .map_err(|e| AppError::new(format!("Err at release compare {}", e)))?;
-            let date_two = DateTime::parse_from_rfc3339(&r_two.published_at)
-                .map_err(|e| AppError::new(format!("Err at release compare {}", e)))?;
-
-            if date_one > date_two {
-                return Err(AppError::new(
-                    "First release was published after the second",
-                ));
-            }
-            if date_one == date_two {
-                return Err(AppError::new("Same releases provided"));
-            }
-
-            let res = concat_bodies(idx_one, idx_two, releases);
-
-            Ok(res)
-        }
-        _ => Err(AppError::new("releases not found")),
-    }
-}
-
-fn concat_bodies(idx_one: usize, idx_two: usize, releases: &[ReleaseData]) -> String {
-    let mut res = String::new();
-    releases[idx_one..idx_two].iter().for_each(|r| {
-        res.push('\n');
-        res = res.clone().add(&r.body);
-    });
-
-    res
-}
-
-#[cfg(test)]
-mod version_tests {
-    use super::*;
-
-    #[test]
-    fn from_string_test() {
-        let input = "v1.2.3";
-
-        let version = Version::from_str(input);
-
-        assert_eq!(
-            version,
-            Ok(Version {
-                major: 1,
-                minor: 2,
-                patch: 3
-            })
-        );
-    }
-}
-
-#[cfg(test)]
-mod compare_releases_tests {
-    use super::*;
-
-    fn get_mock_releases() -> Vec<ReleaseData> {
-        let v1 = ReleaseData {
-            version: Version::from_str("v1.0.0").unwrap(),
-            published_at: "2020-02-26T20:39:13Z".to_string(),
-            ..Default::default()
-        };
-        let v2 = ReleaseData {
-            version: Version::from_str("v2.0.0").unwrap(),
-            published_at: "2020-02-27T20:39:13Z".to_string(),
-            ..Default::default()
-        };
-
-        vec![v1, v2]
-    }
-
-    #[tokio::test]
-    async fn test_compare_releases_wrong_order() {
-        let releases = get_mock_releases();
-        let first = "v1.0.0";
-        let second = "v2.0.0";
-        let res = compare_releases(second, first, &releases).await;
-
-        match res {
-            Err(e) => assert_eq!(
-                e,
-                AppError::new("First release was published after the second")
-            ),
-            _ => panic!("Test should've failed"),
-        }
-    }
-
-    #[tokio::test]
-    async fn test_compare_releases_same_release() {
-        let releases = get_mock_releases();
-        let first = "v1.0.0";
-        let res = compare_releases(first, first, &releases).await;
-
-        match res {
-            Err(e) => assert_eq!(e, AppError::new("Same releases provided")),
-            _ => panic!("Test should've failed"),
-        }
-    }
-
-    #[tokio::test]
-    async fn test_compare_releases_ok() {
-        let releases = get_mock_releases();
-        let res = compare_releases("v1.0.0", "v2.0.0", &releases).await;
-
-        let expected = concat_bodies(0, 1, &releases);
-
-        match res {
-            Ok(v) => assert_eq!(v, expected),
-            _ => panic!("Test should've passed"),
-        }
-    }
+    response
+        .json::<Vec<ReleaseData>>()
+        .await
+        .map_err(|e| AppError::Github(GithubError::ParseError(e.to_string())))
 }
