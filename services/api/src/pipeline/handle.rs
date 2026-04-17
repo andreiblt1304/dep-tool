@@ -2,12 +2,12 @@ use std::{collections::HashMap, sync::Arc};
 
 use crate::{
     error::{AppError, AppResult},
+    pipeline::parsing::ParsedLine,
     registry::{
         crates::{CrateInfo, CratesIOResponse},
         github::fetch_releases,
     },
     state::AppState,
-    types::parsing::ParsedLine,
     vault::{GithubSecret, get_secret},
 };
 const CRATES_URL: &str = "https://crates.io/api/v1/crates";

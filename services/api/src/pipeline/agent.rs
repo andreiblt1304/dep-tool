@@ -1,6 +1,6 @@
-use std::{fs, sync::Arc};
-pub const OPENAI_RESPONSES_URL: &str = "https://api.openai.com/v1/responses";
+use std::sync::Arc;
 
+const OPENAI_RESPONSES_URL: &str = "https://api.openai.com/v1/responses";
 const UPGRADE_SUMMARY_SYSTEM_PROMPT: &str = include_str!("../../prompts/inspect_sys_prompt.txt");
 
 use serde::{Deserialize, Serialize};

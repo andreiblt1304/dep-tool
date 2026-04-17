@@ -5,11 +5,11 @@ use tool::Tool;
 
 use crate::{
     error::{AppError, AppResult},
-    state::AppState,
-    types::{
+    pipeline::{
         handle::Query,
         parsing::{ParsedLine, parse_request_line},
     },
+    state::AppState,
 };
 
 pub struct RequestHandler<R: RequestState> {
