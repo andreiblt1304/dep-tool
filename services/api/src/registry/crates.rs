@@ -8,7 +8,7 @@ use serde::Deserialize;
 use tokio::sync::MutexGuard;
 use tool::Tool;
 
-use crate::error::{AppError, AppResult};
+use crate::error::{AppError, AppResult, CratesError};
 
 const CRATES_URL: &str = "https://crates.io/api/v1/crates";
 
@@ -68,14 +68,17 @@ impl CratesState {
     }
 
     pub fn get_latest_versions(&self, name: &str, current: &str) -> AppResult<Vec<Version>> {
+        use AppError::Crates;
+        use CratesError::*;
+
         let Some(crate_info) = self.map.get(name).cloned() else {
-            return Err(AppError::new("Crate not found"));
+            return Err(Crates(CrateNotFound));
         };
         if current == crate_info.max_version {
-            return Err(AppError::new("Latest versions"));
+            return Err(Crates(AlreadyLatest));
         }
         let Some(current_idx) = crate_info.versions.iter().position(|v| v.num == current) else {
-            return Err(AppError::new("Version doesn't exist"));
+            return Err(Crates(VersionNotFound));
         };
 
         let mut latest = Vec::from(&crate_info.versions[..current_idx]);
@@ -90,6 +93,9 @@ impl CratesState {
         tool: Tool,
         input: &Vec<&str>,
     ) -> AppResult<String> {
+        use AppError::Crates;
+        use CratesError::*;
+
         let mut client_res = String::new();
         match tool {
             Tool::Inspect => {
@@ -99,7 +105,7 @@ impl CratesState {
                 for kv in kv_split {
                     let comma_split = kv.split(",").collect::<Vec<&str>>();
                     if comma_split.len() > 2 {
-                        panic!("Invalid crate -> version format");
+                        return Err(Crates(InvalidRequestFormat));
                     }
 
                     let (cr, version) =
@@ -111,9 +117,12 @@ impl CratesState {
                         .header("User-Agent", "dep-tool")
                         .send()
                         .await
-                        .unwrap();
+                        .map_err(|e| Crates(FetchError(e.to_string())))?;
 
-                    let res = res.json::<CratesIOResponse>().await.unwrap();
+                    let res = res
+                        .json::<CratesIOResponse>()
+                        .await
+                        .map_err(|e| Crates(ParseError(e.to_string())))?;
                     self.insert_res(res)?;
                     let latest = self.get_latest_versions(cr, version)?;
 
@@ -125,7 +134,7 @@ impl CratesState {
                 }
             }
             Tool::Info => {}
-            _ => return Err(AppError::new("Invalid tool type")),
+            _ => return Err(Crates(InvalidTool)),
         }
 
         Ok(client_res)
