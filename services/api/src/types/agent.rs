@@ -22,7 +22,7 @@ pub struct OpenAiResponse {
     pub id: String,
     pub status: String,
     #[serde(rename(deserialize = "completed_at"))]
-    pub timestamp: String,
+    pub timestamp: u32,
     pub model: String,
     pub output: Vec<OpenAiResponseOutput>,
 }
@@ -37,6 +37,7 @@ pub struct OpenAiResponseOutput {
 #[derive(Deserialize)]
 pub struct OpenAiResponseOutputContent {
     #[serde(rename(deserialize = "type"))]
+    pub output_type: String,
     pub text: String,
     // logprobs: []
 }
