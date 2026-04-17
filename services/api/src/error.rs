@@ -1,22 +1,69 @@
-use std::fmt::{self, Display};
-
 pub type AppResult<T> = Result<T, AppError>;
 
-#[derive(Debug, PartialEq)]
-pub struct AppError {
-    message: String,
+#[derive(Debug, thiserror::Error)]
+pub enum AppError {
+    #[error(transparent)]
+    Vault(#[from] VaultError),
+    #[error(transparent)]
+    Github(#[from] GithubError),
+    #[error(transparent)]
+    Crates(#[from] CratesError),
 }
 
-impl AppError {
-    pub fn new(message: impl Into<String>) -> Self {
-        Self {
-            message: message.into(),
-        }
-    }
+#[derive(Debug, thiserror::Error)]
+pub enum VaultError {
+    #[error("Error at fetching secrets from vault: {}", .0)]
+    SecretsFetch(String),
+    #[error("Error at parsing secrets from JSON: {}", .0)]
+    SecretsParse(String),
+    #[error("Error at parsing data from response: {}", .0)]
+    SecretsData(String),
+    #[error("Couldn't lock state during cache_get")]
+    CacheStateLock,
 }
 
-impl Display for AppError {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(f, "{}", self.message)
-    }
+#[derive(Debug, thiserror::Error)]
+pub enum GithubError {
+    #[error(transparent)]
+    InvalidTagVersion(#[from] VersionParseError),
+    #[error("Error at fetching GH API data: {}", .0)]
+    FetchError(String),
+    #[error("Error at parsing to response type: {}", .0)]
+    ParseError(String),
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum VersionParseError {
+    #[error("Missing major release")]
+    MissingMajor,
+    #[error("Missing minor release")]
+    MissingMinor,
+    #[error("Missing patch release")]
+    MissingPatch,
+    #[error("Major invalid number")]
+    InvalidMajor,
+    #[error("Minor invalid number")]
+    InvalidMinor,
+    #[error("Patch invalid number")]
+    InvalidPatch,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum CratesError {
+    #[error("Crate not found")]
+    CrateNotFound,
+    #[error("Latest version")]
+    AlreadyLatest,
+    #[error("Version not found")]
+    VersionNotFound,
+    #[error("Invalid crate -> version format")]
+    InvalidRequestFormat,
+    #[error("Error at fetching Crates API data: {}", .0)]
+    FetchError(String),
+    #[error("Error at parsing to response type: {}", .0)]
+    ParseError(String),
+    #[error("Invalid tool type")]
+    InvalidTool,
+    #[error(transparent)]
+    InvalidTagVersion(#[from] VersionParseError),
 }
