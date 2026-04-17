@@ -92,7 +92,7 @@ impl RequestHandler<ExecResult> {
     pub fn as_string(self) -> String {
         let mut res = String::new();
         for (k, v) in self.state.inner {
-            res = k + ": " + &v;
+            res.push_str(&format!("{}: {}", k, v));
             res.push('\n');
         }
 
