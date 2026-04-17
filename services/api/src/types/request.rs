@@ -85,7 +85,13 @@ pub struct ExecResult {
     inner: HashMap<String, String>,
 }
 impl RequestHandler<ExecResult> {
-    pub fn take(self) -> HashMap<String, String> {
-        self.state.inner
+    pub fn as_string(self) -> String {
+        let mut res = String::new();
+        for (k, v) in self.state.inner {
+            res = k + ": " + &v;
+            res.push('\n');
+        }
+
+        res
     }
 }

@@ -8,7 +8,7 @@ use crate::{
     },
     state::AppState,
     types::parsing::ParsedLine,
-    vault::{GithubSecret, get_gh_secret, get_secret},
+    vault::{GithubSecret, get_secret},
 };
 const CRATES_URL: &str = "https://crates.io/api/v1/crates";
 

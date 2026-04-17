@@ -8,7 +8,7 @@ use api::{
     config::AppConfig,
     error::{AppError, AppResult},
     state::AppState,
-    types::request::RequestHandler,
+    types::{agent::AgentRequest, request::RequestHandler},
 };
 
 #[tokio::main]
@@ -41,11 +41,15 @@ async fn handle_connection(state: Arc<AppState>, mut stream: TcpStream) -> AppRe
     let buf_reader = BufReader::new(&stream);
     let response = RequestHandler::from_reader(buf_reader)?
         .parse()?
-        .handle(state)
+        .handle(state.clone())
         .await?
-        .take();
+        .as_string();
+    let agent_response = AgentRequest::init(response, state.clone())
+        .handle_result()
+        .await?
+        .response();
 
-    eprintln!("{:?}", response);
+    eprintln!("{:?}", agent_response);
 
     //stream
     //    .write_all(client_res.as_bytes())

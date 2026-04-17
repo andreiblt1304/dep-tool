@@ -49,7 +49,7 @@ impl VaultSecret for OpenAiSecret {
 
 pub async fn get_secret<S: VaultSecret>(state: &AppState) -> AppResult<S::Value> {
     let cache_key = S::KEY;
-    if let Ok(secret) = cache_get(state, GH_SECRET).await {
+    if let Ok(secret) = cache_get(state, cache_key).await {
         return S::parse(secret);
     }
 
