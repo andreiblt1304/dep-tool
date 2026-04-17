@@ -6,7 +6,7 @@ const UPGRADE_SUMMARY_SYSTEM_PROMPT: &str = include_str!("../../prompts/inspect_
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    error::{AppError, AppResult},
+    error::{AgentError, AppError, AppResult},
     state::AppState,
     vault::{OpenAiSecret, get_secret},
 };
@@ -62,12 +62,15 @@ impl AgentRequest<AgentCall> {
 
     // TODO: cover edge cases
     pub async fn handle_result(self) -> AppResult<AgentRequest<AgentResponse>> {
+        use AgentError::*;
+        use AppError::Agent;
+
         let api_key = get_secret::<OpenAiSecret>(&self.state.app_state).await?;
         let mut system_prompt = UPGRADE_SUMMARY_SYSTEM_PROMPT.to_string();
         system_prompt.push('\n');
         let complete_prompt = system_prompt + &self.state.tool_result;
         let payload = OpenAiResponsesRequest {
-            model: "gpt-3.5-turbo".to_string(),
+            model: "gpt-3.5-turbo".to_string(), // TODO: enum
             input: complete_prompt,
         };
 
@@ -80,11 +83,13 @@ impl AgentRequest<AgentCall> {
             .json(&payload)
             .send()
             .await
-            .map_err(|err| AppError::new(format!("failed to call OpenAI: {err}")))?;
+            .map_err(|e| Agent(FetchError(e.to_string())))?;
+
         let parsed_response = response
             .json::<OpenAiResponse>()
             .await
-            .map_err(|e| AppError::new(format!("Error at deserialasing OpenAiResponse: {}", e)))?;
+            .map_err(|e| Agent(ParseError(e.to_string())))?;
+
         let text = &parsed_response
             .output
             .first()

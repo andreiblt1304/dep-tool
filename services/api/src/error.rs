@@ -8,6 +8,10 @@ pub enum AppError {
     Github(#[from] GithubError),
     #[error(transparent)]
     Crates(#[from] CratesError),
+    #[error(transparent)]
+    Agent(#[from] AgentError),
+    #[error(transparent)]
+    Handler(#[from] HandlerError),
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -66,4 +70,20 @@ pub enum CratesError {
     InvalidTool,
     #[error(transparent)]
     InvalidTagVersion(#[from] VersionParseError),
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum AgentError {
+    #[error("Error at fetching OpenAI API data: {}", .0)]
+    FetchError(String),
+    #[error("Error at parsing to response type: {}", .0)]
+    ParseError(String),
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum HandlerError {
+    #[error("Error at fetching Crates API data: {}", .0)]
+    FetchError(String),
+    #[error("Error at parsing to response type: {}", .0)]
+    ParseError(String),
 }

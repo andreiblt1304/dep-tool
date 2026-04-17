@@ -1,7 +1,7 @@
 use std::{collections::HashMap, sync::Arc};
 
 use crate::{
-    error::{AppError, AppResult},
+    error::{AppError, AppResult, HandlerError},
     pipeline::parsing::ParsedLine,
     registry::{
         crates::{CrateInfo, CratesIOResponse},
@@ -27,6 +27,9 @@ impl Query<Crates> {
     }
 
     pub async fn query_crates(self, client: &reqwest::Client) -> AppResult<Query<Github>> {
+        use AppError::Handler;
+        use HandlerError::*;
+
         let mut crates = Vec::with_capacity(self.input.deps.len());
         for dep in self.input.deps.iter() {
             let url = CRATES_URL.to_string() + "/" + &dep.name;
@@ -36,12 +39,12 @@ impl Query<Crates> {
                 .header("User-Agent", "dep-tool")
                 .send()
                 .await
-                .map_err(|e| AppError::new(format!("Error at fetching crate info: {}", e)))?;
+                .map_err(|e| Handler(FetchError(e.to_string())))?;
 
             let parsed = res
                 .json::<CratesIOResponse>()
                 .await
-                .map_err(|e| AppError::new(format!("Error at parsing json to struct: {}", e)))?;
+                .map_err(|e| Handler(ParseError(e.to_string())))?;
 
             crates.push(CrateInfo::new_from_res(parsed));
         }
