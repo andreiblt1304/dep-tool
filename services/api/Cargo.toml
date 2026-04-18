@@ -18,6 +18,7 @@ tonic = "0.14.5"
 tonic-build = "0.14.5"
 tonic-prost = "0.14.5"
 tool = { path = "../../crates/tool"}
+thiserror = "2.0.18"
 
 [build-dependencies]
 tonic-prost-build = "0.14.5"

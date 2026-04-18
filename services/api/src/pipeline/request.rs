@@ -1,10 +1,12 @@
+use AppError::Request;
+use RequestError::*;
 use std::{collections::HashMap, sync::Arc};
 
 use tokio::io::{AsyncBufRead, AsyncBufReadExt};
 use tool::Tool;
 
 use crate::{
-    error::{AppError, AppResult},
+    error::{AppError, AppResult, RequestError},
     pipeline::{
         handle::Query,
         parsing::{ParsedLine, parse_request_line},
@@ -20,6 +22,7 @@ pub trait RequestState {}
 pub struct Init {}
 
 impl RequestHandler<Init> {
+    // TODO: use the buf reader arg
     pub async fn from_reader<R>(reader: &mut R) -> AppResult<RequestHandler<Raw>>
     where
         R: AsyncBufRead + Unpin,
@@ -28,10 +31,10 @@ impl RequestHandler<Init> {
         let bytes_read = reader
             .read_line(&mut line)
             .await
-            .map_err(|e| AppError::new(format!("Error at reading request: {}", e)))?;
+            .map_err(|e| Request(InvalidRequest(e.to_string())))?;
 
         if bytes_read == 0 {
-            return Err(AppError::new("Empty request"));
+            return Err(Request(EmptyRequest));
         }
 
         let line = line.trim_end_matches(&['\r', '\n'][..]).to_string();
