@@ -90,7 +90,7 @@ async fn cache_get(state: &AppState, key: &str) -> AppResult<String> {
         .await
         .get(key)
         .cloned()
-        .ok_or_else(|| Vault(CacheStateLock))?;
+        .ok_or(Vault(CacheStateLock))?;
 
     Ok(cache)
 }

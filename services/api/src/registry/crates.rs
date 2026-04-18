@@ -1,16 +1,8 @@
-use std::{
-    collections::{HashMap, HashSet},
-    str::FromStr,
-};
+use std::collections::{HashMap, HashSet};
 
-use reqwest::Client;
 use serde::Deserialize;
-use tokio::sync::MutexGuard;
-use tool::Tool;
 
 use crate::error::{AppError, AppResult, CratesError};
-
-const CRATES_URL: &str = "https://crates.io/api/v1/crates";
 
 #[derive(Deserialize, Eq, PartialEq, Hash, Debug, Clone)]
 pub struct Crate {
@@ -49,9 +41,6 @@ impl CrateInfo {
         }
     }
 }
-
-//#[derive(Eq, PartialEq, Debug, Hash)]
-//pub struct CrateName(String);
 
 #[derive(Eq, PartialEq, Debug, Default)]
 pub struct CratesState {
@@ -93,55 +82,4 @@ pub struct CratesIOResponse {
     #[serde(rename(deserialize = "crate"))]
     pub inner_crate: Crate,
     pub versions: Vec<Version>,
-}
-
-#[derive(Deserialize, Debug, Default, PartialEq, Clone)]
-pub struct VersionNum {
-    major: u32,
-    minor: u32,
-    patch: u32,
-}
-
-impl FromStr for VersionNum {
-    type Err = String;
-
-    fn from_str(v: &str) -> Result<Self, Self::Err> {
-        let split = v.split('.').collect::<Vec<&str>>();
-
-        let (major, minor, patch) =
-            parse_releases(split).map_err(|_| "Error at parsing releases")?;
-
-        Ok(Self {
-            major,
-            minor,
-            patch,
-        })
-    }
-}
-
-fn parse_releases(split: Vec<&str>) -> Result<(u32, u32, u32), String> {
-    let major = match split.first() {
-        Some(v) => v.chars().filter(|c| c.is_numeric()).collect::<String>(),
-        None => return Err("Missing major release".to_string()),
-    };
-    let minor = match split.get(1) {
-        Some(v) => v.chars().filter(|c| c.is_numeric()).collect::<String>(),
-        None => return Err("Missing minor release".to_string()),
-    };
-    let patch = match split.last() {
-        Some(v) => v.chars().filter(|c| c.is_numeric()).collect::<String>(),
-        None => return Err("Missing patch release".to_string()),
-    };
-
-    let major = major
-        .parse::<u32>()
-        .map_err(|_| "Major release not valid number")?;
-    let minor = minor
-        .parse::<u32>()
-        .map_err(|_| "Minor release not valid number")?;
-    let patch = patch
-        .parse::<u32>()
-        .map_err(|_| "Patch release not valid number")?;
-
-    Ok((major, minor, patch))
 }

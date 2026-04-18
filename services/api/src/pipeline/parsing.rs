@@ -62,7 +62,7 @@ impl Parsing<RawLine> {
             2 => Ok(Parsing {
                 inner: Split((tool_raw, deps_raw)),
             }),
-            _ => return Err(Parser(InvalidSplitResult)),
+            _ => Err(Parser(InvalidSplitResult)),
         }
     }
 }
