@@ -6,9 +6,9 @@ use crate::{
     state::AppState,
 };
 
-use AppError::Vault;
-use VaultError::*;
-pub const VAULT_GH_PATH: &str = "/v1/secret/data/dep-tool";
+use AppError::Vault as AppVaultErr;
+use VaultError as VE;
+pub const VAULT_GH_PATH: &str = "/v1/secret/data/deptool";
 pub const GH_SECRET: &str = "gh";
 
 #[derive(Deserialize, Debug)]
@@ -58,9 +58,13 @@ pub async fn get_secret<S: VaultSecret>(state: &AppState) -> AppResult<S::Value>
     let vault_data = fetch_secrets(state).await?;
     save_to_cache(state, &vault_data).await?;
 
-    let secret = vault_data.data.get(cache_key);
+    let secret = vault_data
+        .data
+        .get(cache_key)
+        .cloned()
+        .ok_or_else(|| AppVaultErr(VE::MissingSecret(cache_key.to_string())))?;
 
-    S::parse(secret.cloned().unwrap())
+    S::parse(secret)
 }
 
 async fn fetch_secrets(state: &AppState) -> AppResult<VaultData> {
@@ -71,15 +75,13 @@ async fn fetch_secrets(state: &AppState) -> AppResult<VaultData> {
         .header("X-Vault-Token", &state.vault_token)
         .send()
         .await
-        .map_err(|e| Vault(SecretsFetch(e.to_string())))?;
+        .map_err(|e| AppVaultErr(VE::SecretsFetch(e.to_string())))?;
 
-    let json = response
+    response
         .json::<VaultResponse>()
         .await
-        .map_err(|e| Vault(SecretsParse(e.to_string())));
-
-    json.map(|body| body.data)
-        .map_err(|e| Vault(SecretsData(e.to_string())))
+        .map(|body| body.data)
+        .map_err(|e| AppVaultErr(VE::SecretsParse(e.to_string())))
 }
 
 // TODO: type for String
@@ -90,7 +92,7 @@ async fn cache_get(state: &AppState, key: &str) -> AppResult<String> {
         .await
         .get(key)
         .cloned()
-        .ok_or(Vault(CacheStateLock))?;
+        .ok_or_else(|| AppVaultErr(VE::CacheMiss(key.to_string())))?;
 
     Ok(cache)
 }

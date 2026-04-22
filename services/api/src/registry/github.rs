@@ -142,13 +142,20 @@ pub async fn fetch_releases(
         GhResource::Releases.as_str()
     );
 
-    let response = build_request(client, secret, &url)
-        .send()
-        .await
-        .map_err(|e| Github(FetchError(e.to_string())))?;
+    let (gh_header_key, gh_header_val) = GH_HEADER;
 
-    response
-        .json::<Vec<ReleaseData>>()
-        .await
+    ureq::get(url)
+        .header("User-Agent", "deptool")
+        .header(gh_header_key, gh_header_val)
+        .header("Authorization", format!("Bearer {}", secret))
+        .call()
+        .map_err(|e| Github(FetchError(e.to_string())))?
+        .body_mut()
+        .read_json::<Vec<ReleaseData>>()
         .map_err(|e| Github(ParseError(e.to_string())))
+}
+
+#[derive(Deserialize)]
+struct GhReleaseRes {
+    body: Vec<ReleaseData>,
 }

@@ -19,6 +19,7 @@ tonic-build = "0.14.5"
 tonic-prost = "0.14.5"
 tool = { path = "../../crates/tool"}
 thiserror = "2.0.18"
+ureq = { version = "3.3.0", features = ["json"] }
 
 [build-dependencies]
 tonic-prost-build = "0.14.5"
