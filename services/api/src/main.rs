@@ -1,4 +1,8 @@
-use std::sync::Arc;
+use std::{
+    io::{BufReader, Write},
+    net::{TcpListener, TcpStream},
+    sync::Arc,
+};
 
 use ApiError::*;
 use AppError::Api;
@@ -8,57 +12,41 @@ use api::{
     pipeline::{agent::AgentRequest, request::RequestHandler},
     state::AppState,
 };
-use tokio::{
-    io::{AsyncWriteExt, BufReader},
-    net::{TcpListener, TcpStream},
-};
 
-#[tokio::main]
-async fn main() -> AppResult<()> {
-    let req_client = reqwest::Client::new();
+fn main() -> AppResult<()> {
     let app_config = AppConfig::from_env();
-    let app_state = AppState::new(req_client, app_config.vault_addr, app_config.vault_token);
-    let listener = TcpListener::bind("127.0.0.1:7878")
-        .await
-        .map_err(|_| Api(TcpBinding))?;
+    let app_state = AppState::new(app_config.vault_addr, app_config.vault_token);
+    let listener = TcpListener::bind("127.0.0.1:7878").map_err(|_| Api(TcpBinding))?;
     println!("Server bind to 127.0.0.1:7878");
 
     let arc = Arc::new(app_state);
 
-    loop {
-        let (stream, _) = listener
-            .accept()
-            .await
-            .map_err(|e| Api(StreamParsing(e.to_string())))?;
+    let (mut stream, _) = listener
+        .accept()
+        .map_err(|e| Api(StreamParsing(e.to_string())))?;
 
-        let new_arc = arc.clone();
-        tokio::spawn(async move {
-            if let Err(e) = handle_connection(new_arc, stream).await {
-                println!("{}", e);
-            }
-        });
+    let new_arc = arc.clone();
+    if let Err(e) = handle_connection(new_arc, &mut stream) {
+        println!("{}", e);
     }
+
+    Ok(())
 }
 
 // TODO: maybe connect all the typestates into generic APIState
-async fn handle_connection(state: Arc<AppState>, stream: TcpStream) -> AppResult<()> {
+fn handle_connection(state: Arc<AppState>, stream: &mut TcpStream) -> AppResult<()> {
     let connection = stream.peer_addr().unwrap();
     log::info!("Handling {}", connection);
-    let (read_half, mut write_half) = stream.into_split();
-    let mut buf_reader = BufReader::new(read_half);
-    let response = RequestHandler::from_reader(&mut buf_reader)
-        .await?
+    let mut buf_reader = BufReader::new(&mut *stream);
+    let response = RequestHandler::from_reader(&mut buf_reader)?
         .parse()?
-        .handle(state.clone())
-        .await?
+        .handle(state.clone())?
         .as_string();
     let agent_response = AgentRequest::init(response, state.clone())
-        .handle_result()
-        .await?
+        .handle_result()?
         .response();
 
-    write_half
+    stream
         .write_all(agent_response.as_bytes())
-        .await
         .map_err(|e| Api(StreamWriting(e.to_string())))
 }

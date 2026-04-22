@@ -61,11 +61,11 @@ impl AgentRequest<AgentCall> {
     }
 
     // TODO: cover edge cases
-    pub async fn handle_result(self) -> AppResult<AgentRequest<AgentResponse>> {
+    pub fn handle_result(self) -> AppResult<AgentRequest<AgentResponse>> {
         use AgentError::*;
         use AppError::Agent;
 
-        let api_key = get_secret::<OpenAiSecret>(&self.state.app_state).await?;
+        let api_key = get_secret::<OpenAiSecret>(&self.state.app_state)?;
         let mut system_prompt = UPGRADE_SUMMARY_SYSTEM_PROMPT.to_string();
         system_prompt.push('\n');
         let complete_prompt = system_prompt + &self.state.tool_result;

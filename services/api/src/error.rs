@@ -40,6 +40,8 @@ pub enum VaultError {
     MissingSecret(String),
     #[error("secret `{}` was not present in the in-memory cache", .0)]
     CacheMiss(String),
+    #[error("secret `{}` cannot be save to in-memory cache", .0)]
+    CacheWrite(String),
 }
 
 #[derive(Debug, thiserror::Error)]

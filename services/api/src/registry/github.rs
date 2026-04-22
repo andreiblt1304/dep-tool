@@ -113,7 +113,7 @@ fn parse_releases(split: Vec<&str>) -> Result<(u32, u32, u32), VersionParseError
     Ok((major, minor, patch))
 }
 
-pub async fn fetch_releases(secret: &String, repo_url: &str) -> AppResult<Vec<ReleaseData>> {
+pub fn fetch_releases(secret: &String, repo_url: &str) -> AppResult<Vec<ReleaseData>> {
     use AppError::Github;
     use GithubError::*;
 

@@ -26,7 +26,7 @@ impl Query<Crates> {
         }
     }
 
-    pub async fn query_crates(self, _client: &reqwest::Client) -> AppResult<Query<Github>> {
+    pub fn query_crates(self) -> AppResult<Query<Github>> {
         use AppError::Handler;
         use HandlerError::*;
 
@@ -57,12 +57,12 @@ pub struct Github {
 }
 
 impl Query<Github> {
-    pub async fn query_github(self, state: Arc<AppState>) -> AppResult<Query<HandleResult>> {
-        let gh_secret = get_secret::<GithubSecret>(&state.clone()).await?;
+    pub fn query_github(self, state: Arc<AppState>) -> AppResult<Query<HandleResult>> {
+        let gh_secret = get_secret::<GithubSecret>(&state.clone())?;
         let mut releases_map = HashMap::with_capacity(self.state.crates.len());
         for cr in self.state.crates.iter() {
             let url = cr.repository.clone();
-            let releases = fetch_releases(&gh_secret, &url).await?;
+            let releases = fetch_releases(&gh_secret, &url)?;
             releases_map.insert(cr.name.clone(), releases);
         }
 

@@ -49,14 +49,14 @@ impl VaultSecret for OpenAiSecret {
     }
 }
 
-pub async fn get_secret<S: VaultSecret>(state: &AppState) -> AppResult<S::Value> {
+pub fn get_secret<S: VaultSecret>(state: &AppState) -> AppResult<S::Value> {
     let cache_key = S::KEY;
-    if let Ok(secret) = cache_get(state, cache_key).await {
+    if let Ok(secret) = cache_get(state, cache_key) {
         return S::parse(secret);
     }
 
-    let vault_data = fetch_secrets(state).await?;
-    save_to_cache(state, &vault_data).await?;
+    let vault_data = fetch_secrets(state)?;
+    save_to_cache(state, &vault_data)?;
 
     let secret = vault_data
         .data
@@ -67,7 +67,7 @@ pub async fn get_secret<S: VaultSecret>(state: &AppState) -> AppResult<S::Value>
     S::parse(secret)
 }
 
-async fn fetch_secrets(state: &AppState) -> AppResult<VaultData> {
+fn fetch_secrets(state: &AppState) -> AppResult<VaultData> {
     let url = format!("{}{}", state.vault_addr, VAULT_GH_PATH);
     ureq::get(&url)
         .header("X-Vault-Token", &state.vault_token)
@@ -80,11 +80,11 @@ async fn fetch_secrets(state: &AppState) -> AppResult<VaultData> {
 }
 
 // TODO: type for String
-async fn cache_get(state: &AppState, key: &str) -> AppResult<String> {
+fn cache_get(state: &AppState, key: &str) -> AppResult<String> {
     let cache = state
         .secrets
         .read()
-        .await
+        .unwrap()
         .get(key)
         .cloned()
         .ok_or_else(|| AppVaultErr(VE::CacheMiss(key.to_string())))?;
@@ -92,8 +92,11 @@ async fn cache_get(state: &AppState, key: &str) -> AppResult<String> {
     Ok(cache)
 }
 
-async fn save_to_cache(state: &AppState, data: &VaultData) -> AppResult<()> {
-    let mut cache = state.secrets.write().await;
+fn save_to_cache(state: &AppState, data: &VaultData) -> AppResult<()> {
+    let mut cache = state
+        .secrets
+        .write()
+        .map_err(|e| AppVaultErr(VE::CacheWrite(e.to_string())))?;
 
     for (k, v) in data.data.iter() {
         cache.insert(k.clone(), v.clone());

@@ -1,8 +1,12 @@
 use AppError::Request;
 use RequestError::*;
-use std::{collections::HashMap, sync::Arc};
+use std::{
+    collections::HashMap,
+    io::{BufRead, BufReader},
+    net::TcpStream,
+    sync::Arc,
+};
 
-use tokio::io::{AsyncBufRead, AsyncBufReadExt};
 use tool::Tool;
 
 use crate::{
@@ -22,15 +26,10 @@ pub trait RequestState {}
 pub struct Init {}
 
 impl RequestHandler<Init> {
-    // TODO: use the buf reader arg
-    pub async fn from_reader<R>(reader: &mut R) -> AppResult<RequestHandler<Raw>>
-    where
-        R: AsyncBufRead + Unpin,
-    {
+    pub fn from_reader(reader: &mut BufReader<&mut TcpStream>) -> AppResult<RequestHandler<Raw>> {
         let mut line = String::new();
         let bytes_read = reader
             .read_line(&mut line)
-            .await
             .map_err(|e| Request(InvalidRequest(e.to_string())))?;
 
         if bytes_read == 0 {
@@ -65,15 +64,13 @@ pub struct Parse {
     line: ParsedLine,
 }
 impl RequestHandler<Parse> {
-    pub async fn handle(self, state: Arc<AppState>) -> AppResult<RequestHandler<ExecResult>> {
+    pub fn handle(self, state: Arc<AppState>) -> AppResult<RequestHandler<ExecResult>> {
         let req = self.state.line;
         match req.tool {
             Tool::Inspect => {
                 let res = Query::new(req)
-                    .query_crates(&state.client)
-                    .await?
-                    .query_github(state.clone())
-                    .await?
+                    .query_crates()?
+                    .query_github(state.clone())?
                     .take();
 
                 Ok(RequestHandler {
