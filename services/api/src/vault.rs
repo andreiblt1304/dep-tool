@@ -69,17 +69,12 @@ pub async fn get_secret<S: VaultSecret>(state: &AppState) -> AppResult<S::Value>
 
 async fn fetch_secrets(state: &AppState) -> AppResult<VaultData> {
     let url = format!("{}{}", state.vault_addr, VAULT_GH_PATH);
-    let response = state
-        .client
-        .get(url)
+    ureq::get(&url)
         .header("X-Vault-Token", &state.vault_token)
-        .send()
-        .await
-        .map_err(|e| AppVaultErr(VE::SecretsFetch(e.to_string())))?;
-
-    response
-        .json::<VaultResponse>()
-        .await
+        .call()
+        .map_err(|e| AppVaultErr(VE::SecretsFetch(e.to_string())))?
+        .body_mut()
+        .read_json::<VaultResponse>()
         .map(|body| body.data)
         .map_err(|e| AppVaultErr(VE::SecretsParse(e.to_string())))
 }

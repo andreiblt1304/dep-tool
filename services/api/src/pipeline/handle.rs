@@ -26,7 +26,7 @@ impl Query<Crates> {
         }
     }
 
-    pub async fn query_crates(self, client: &reqwest::Client) -> AppResult<Query<Github>> {
+    pub async fn query_crates(self, _client: &reqwest::Client) -> AppResult<Query<Github>> {
         use AppError::Handler;
         use HandlerError::*;
 
@@ -34,16 +34,12 @@ impl Query<Crates> {
         for dep in self.input.deps.iter() {
             let url = CRATES_URL.to_string() + "/" + &dep.name;
 
-            let res = client
-                .get(url)
+            let parsed = ureq::get(&url)
                 .header("User-Agent", "dep-tool")
-                .send()
-                .await
-                .map_err(|e| Handler(FetchError(e.to_string())))?;
-
-            let parsed = res
-                .json::<CratesIOResponse>()
-                .await
+                .call()
+                .map_err(|e| Handler(FetchError(e.to_string())))?
+                .body_mut()
+                .read_json::<CratesIOResponse>()
                 .map_err(|e| Handler(ParseError(e.to_string())))?;
 
             crates.push(CrateInfo::new_from_res(parsed));
@@ -66,7 +62,7 @@ impl Query<Github> {
         let mut releases_map = HashMap::with_capacity(self.state.crates.len());
         for cr in self.state.crates.iter() {
             let url = cr.repository.clone();
-            let releases = fetch_releases(&state.client, &gh_secret, &url).await?;
+            let releases = fetch_releases(&gh_secret, &url).await?;
             releases_map.insert(cr.name.clone(), releases);
         }
 

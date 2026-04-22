@@ -74,20 +74,12 @@ impl AgentRequest<AgentCall> {
             input: complete_prompt,
         };
 
-        let response = self
-            .state
-            .app_state
-            .client
-            .post(OPENAI_RESPONSES_URL)
-            .bearer_auth(api_key)
-            .json(&payload)
-            .send()
-            .await
-            .map_err(|e| Agent(FetchError(e.to_string())))?;
-
-        let parsed_response = response
-            .json::<OpenAiResponse>()
-            .await
+        let parsed_response = ureq::post(OPENAI_RESPONSES_URL)
+            .header("Authorization", &format!("Bearer {api_key}"))
+            .send_json(&payload)
+            .map_err(|e| Agent(FetchError(e.to_string())))?
+            .body_mut()
+            .read_json::<OpenAiResponse>()
             .map_err(|e| Agent(ParseError(e.to_string())))?;
 
         let text = &parsed_response

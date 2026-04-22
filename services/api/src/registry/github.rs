@@ -1,7 +1,5 @@
 use std::{fmt, str::FromStr};
 
-use axum::http::{HeaderMap, HeaderValue};
-use reqwest::{RequestBuilder, header::ACCEPT};
 use serde::Deserialize;
 
 use crate::error::{AppError, AppResult, GithubError, VersionParseError};
@@ -20,16 +18,6 @@ impl GhResource {
             Self::Releases => "/releases",
         }
     }
-}
-
-fn build_request(client: &reqwest::Client, secret: &String, url: &str) -> RequestBuilder {
-    let (gh_header_key, gh_header_val) = GH_HEADER;
-    let mut header_map = HeaderMap::new();
-    header_map.insert(ACCEPT, HeaderValue::from_str(ACCEPT_HEADER_VAL).unwrap());
-    header_map.insert(gh_header_key, HeaderValue::from_str(gh_header_val).unwrap());
-    header_map.insert("User-Agent", HeaderValue::from_str("dep-tool").unwrap());
-
-    client.get(url).headers(header_map).bearer_auth(secret)
 }
 
 #[derive(Deserialize, Debug, Default)]
@@ -125,11 +113,7 @@ fn parse_releases(split: Vec<&str>) -> Result<(u32, u32, u32), VersionParseError
     Ok((major, minor, patch))
 }
 
-pub async fn fetch_releases(
-    client: &reqwest::Client,
-    secret: &String,
-    repo_url: &str,
-) -> AppResult<Vec<ReleaseData>> {
+pub async fn fetch_releases(secret: &String, repo_url: &str) -> AppResult<Vec<ReleaseData>> {
     use AppError::Github;
     use GithubError::*;
 
@@ -153,9 +137,4 @@ pub async fn fetch_releases(
         .body_mut()
         .read_json::<Vec<ReleaseData>>()
         .map_err(|e| Github(ParseError(e.to_string())))
-}
-
-#[derive(Deserialize)]
-struct GhReleaseRes {
-    body: Vec<ReleaseData>,
 }
