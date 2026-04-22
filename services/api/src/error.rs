@@ -22,49 +22,49 @@ pub enum AppError {
 
 #[derive(Debug, thiserror::Error)]
 pub enum ApiError {
-    #[error("Error at binding TCP listener")]
+    #[error("failed to bind the API TCP listener")]
     TcpBinding,
-    #[error("Error at stream parsing: {}", .0)]
+    #[error("failed to read or inspect the incoming TCP stream: {}", .0)]
     StreamParsing(String),
-    #[error("Error at stream writing: {}", .0)]
+    #[error("failed to write the response to the TCP stream: {}", .0)]
     StreamWriting(String),
 }
 
 #[derive(Debug, thiserror::Error)]
 pub enum VaultError {
-    #[error("Error at fetching secrets from vault: {}", .0)]
+    #[error("Vault request failed: {}", .0)]
     SecretsFetch(String),
-    #[error("Error at parsing secrets from JSON: {}", .0)]
+    #[error("Vault response body did not match the expected secret schema: {}", .0)]
     SecretsParse(String),
-    #[error("Error at parsing data from response: {}", .0)]
-    SecretsData(String),
-    #[error("Couldn't lock state during cache_get")]
-    CacheStateLock,
+    #[error("secret `{}` was not found in the Vault response", .0)]
+    MissingSecret(String),
+    #[error("secret `{}` was not present in the in-memory cache", .0)]
+    CacheMiss(String),
 }
 
 #[derive(Debug, thiserror::Error)]
 pub enum GithubError {
     #[error(transparent)]
     InvalidTagVersion(#[from] VersionParseError),
-    #[error("Error at fetching GH API data: {}", .0)]
+    #[error("GitHub releases request failed: {}", .0)]
     FetchError(String),
-    #[error("Error at parsing to response type: {}", .0)]
+    #[error("GitHub releases response body did not match the expected schema: {}", .0)]
     ParseError(String),
 }
 
 #[derive(Debug, thiserror::Error)]
 pub enum VersionParseError {
-    #[error("Missing major release")]
+    #[error("release tag is missing a major version component")]
     MissingMajor,
-    #[error("Missing minor release")]
+    #[error("release tag is missing a minor version component")]
     MissingMinor,
-    #[error("Missing patch release")]
+    #[error("release tag is missing a patch version component")]
     MissingPatch,
-    #[error("Major invalid number")]
+    #[error("release tag major version is not a valid number")]
     InvalidMajor,
-    #[error("Minor invalid number")]
+    #[error("release tag minor version is not a valid number")]
     InvalidMinor,
-    #[error("Patch invalid number")]
+    #[error("release tag patch version is not a valid number")]
     InvalidPatch,
 }
 
@@ -72,17 +72,17 @@ pub enum VersionParseError {
 pub enum CratesError {
     #[error("Crate not found")]
     CrateNotFound,
-    #[error("Latest version")]
+    #[error("crate is already on the latest version")]
     AlreadyLatest,
-    #[error("Version not found")]
+    #[error("requested version was not found in the crate metadata")]
     VersionNotFound,
-    #[error("Invalid crate -> version format")]
+    #[error("invalid crate request format; expected `crate:version` entries")]
     InvalidRequestFormat,
-    #[error("Error at fetching Crates API data: {}", .0)]
+    #[error("crates.io request failed: {}", .0)]
     FetchError(String),
-    #[error("Error at parsing to response type: {}", .0)]
+    #[error("crates.io response body did not match the expected schema: {}", .0)]
     ParseError(String),
-    #[error("Invalid tool type")]
+    #[error("invalid tool type")]
     InvalidTool,
     #[error(transparent)]
     InvalidTagVersion(#[from] VersionParseError),
@@ -90,34 +90,34 @@ pub enum CratesError {
 
 #[derive(Debug, thiserror::Error)]
 pub enum AgentError {
-    #[error("Error at fetching OpenAI API data: {}", .0)]
+    #[error("OpenAI Responses API request failed: {}", .0)]
     FetchError(String),
-    #[error("Error at parsing to response type: {}", .0)]
+    #[error("OpenAI Responses API body did not match the expected schema: {}", .0)]
     ParseError(String),
 }
 
 #[derive(Debug, thiserror::Error)]
 pub enum HandlerError {
-    #[error("Error at fetching Crates API data: {}", .0)]
+    #[error("crates.io request failed while collecting crate metadata: {}", .0)]
     FetchError(String),
-    #[error("Error at parsing to response type: {}", .0)]
+    #[error("crates.io response body did not match the expected crate metadata schema: {}", .0)]
     ParseError(String),
 }
 
 #[derive(Debug, thiserror::Error)]
 pub enum ParserError {
-    #[error("Invalid format of dependency key value")]
+    #[error("invalid dependency entry format")]
     InvalidDepFormat,
-    #[error("Invalid split result")]
+    #[error("request parsing produced an unexpected split result")]
     InvalidSplitResult,
-    #[error("Invalid tool type")]
+    #[error("invalid tool type")]
     InvalidTool,
 }
 
 #[derive(Debug, thiserror::Error)]
 pub enum RequestError {
-    #[error("Error at reading request: {}", .0)]
+    #[error("failed to read the client request: {}", .0)]
     InvalidRequest(String),
-    #[error("Empty request")]
+    #[error("client request was empty")]
     EmptyRequest,
 }
