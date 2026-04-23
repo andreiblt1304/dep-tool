@@ -33,7 +33,6 @@ fn main() -> AppResult<()> {
     Ok(())
 }
 
-// TODO: maybe connect all the typestates into generic APIState
 fn handle_connection(state: Arc<AppState>, stream: &mut TcpStream) -> AppResult<()> {
     let connection = stream.peer_addr().unwrap();
     log::info!("Handling {}", connection);
