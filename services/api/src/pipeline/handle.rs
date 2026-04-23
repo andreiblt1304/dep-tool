@@ -1,4 +1,4 @@
-use std::{collections::HashMap, sync::Arc};
+use std::{collections::HashMap, sync::Arc, thread};
 
 use crate::{
     error::{AppError, AppResult, HandlerError},
@@ -17,6 +17,20 @@ pub struct Query<S> {
     state: S,
 }
 
+fn fetch_crate(crate_name: &str) -> AppResult<CratesIOResponse> {
+    use AppError::Handler;
+    use HandlerError as HE;
+    let url = CRATES_URL.to_string() + "/" + crate_name;
+
+    ureq::get(&url)
+        .header("User-Agent", "dep-tool")
+        .call()
+        .map_err(|e| Handler(HE::FetchError(e.to_string())))?
+        .body_mut()
+        .read_json::<CratesIOResponse>()
+        .map_err(|e| Handler(HE::ParseError(e.to_string())))
+}
+
 pub struct Crates;
 impl Query<Crates> {
     pub fn new(input: ParsedLine) -> Self {
@@ -27,22 +41,24 @@ impl Query<Crates> {
     }
 
     pub fn query_crates(self) -> AppResult<Query<Github>> {
-        use AppError::Handler;
-        use HandlerError::*;
-
         let mut crates = Vec::with_capacity(self.input.deps.len());
-        for dep in self.input.deps.iter() {
-            let url = CRATES_URL.to_string() + "/" + &dep.name;
+        for chunk in self.input.deps.chunks(4) {
+            let batch = thread::scope(|scope| {
+                let mut handles = Vec::with_capacity(chunk.len());
 
-            let parsed = ureq::get(&url)
-                .header("User-Agent", "dep-tool")
-                .call()
-                .map_err(|e| Handler(FetchError(e.to_string())))?
-                .body_mut()
-                .read_json::<CratesIOResponse>()
-                .map_err(|e| Handler(ParseError(e.to_string())))?;
+                for dep in chunk {
+                    handles.push(scope.spawn(move || fetch_crate(&dep.name)));
+                }
 
-            crates.push(CrateInfo::new_from_res(parsed));
+                let mut batch = Vec::with_capacity(chunk.len());
+                for handle in handles {
+                    batch.push(CrateInfo::new_from_res(handle.join().unwrap()?));
+                }
+
+                Ok::<Vec<CrateInfo>, AppError>(batch)
+            })?;
+
+            crates.extend(batch);
         }
 
         Ok(Query {
