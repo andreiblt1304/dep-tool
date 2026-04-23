@@ -115,7 +115,7 @@ fn parse_releases(split: Vec<&str>) -> Result<(u32, u32, u32), VersionParseError
 
 pub fn fetch_releases(secret: Arc<str>, repo_url: &str) -> AppResult<Vec<ReleaseData>> {
     use AppError::Github;
-    use GithubError::*;
+    use GithubError as GE;
 
     let prefix = "https://github.com/";
     let repo_sufix = repo_url.strip_prefix(prefix).unwrap();
@@ -133,8 +133,8 @@ pub fn fetch_releases(secret: Arc<str>, repo_url: &str) -> AppResult<Vec<Release
         .header(gh_header_key, gh_header_val)
         .header("Authorization", format!("Bearer {}", secret))
         .call()
-        .map_err(|e| Github(FetchError(e.to_string())))?
+        .map_err(|e| Github(GE::FetchError(e.to_string())))?
         .body_mut()
         .read_json::<Vec<ReleaseData>>()
-        .map_err(|e| Github(ParseError(e.to_string())))
+        .map_err(|e| Github(GE::ParseError(e.to_string())))
 }
