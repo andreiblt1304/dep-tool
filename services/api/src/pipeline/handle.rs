@@ -62,7 +62,7 @@ impl Query<Github> {
         let mut releases_map = HashMap::with_capacity(self.state.crates.len());
         for cr in self.state.crates.iter() {
             let url = cr.repository.clone();
-            let releases = fetch_releases(&gh_secret, &url)?;
+            let releases = fetch_releases(gh_secret.clone(), &url)?;
             releases_map.insert(cr.name.clone(), releases);
         }
 

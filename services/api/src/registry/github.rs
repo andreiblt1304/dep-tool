@@ -1,4 +1,4 @@
-use std::{fmt, str::FromStr};
+use std::{fmt, str::FromStr, sync::Arc};
 
 use serde::Deserialize;
 
@@ -113,7 +113,7 @@ fn parse_releases(split: Vec<&str>) -> Result<(u32, u32, u32), VersionParseError
     Ok((major, minor, patch))
 }
 
-pub fn fetch_releases(secret: &String, repo_url: &str) -> AppResult<Vec<ReleaseData>> {
+pub fn fetch_releases(secret: Arc<str>, repo_url: &str) -> AppResult<Vec<ReleaseData>> {
     use AppError::Github;
     use GithubError::*;
 

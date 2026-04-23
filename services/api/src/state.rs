@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
 
-pub type SecretCache = Arc<RwLock<HashMap<String, String>>>;
+pub type SecretCache = Arc<RwLock<HashMap<Arc<str>, Arc<str>>>>;
 
 #[derive(Clone)]
 pub struct AppState {
