@@ -5,7 +5,7 @@ use crate::{
     pipeline::parsing::ParsedLine,
     registry::{
         crates::{CrateInfo, CratesIOResponse},
-        github::fetch_releases,
+        github::{ReleaseData, fetch_releases},
     },
     state::AppState,
     vault::{GithubSecret, get_secret},
@@ -75,15 +75,34 @@ pub struct Github {
 impl Query<Github> {
     pub fn query_github(self, state: Arc<AppState>) -> AppResult<Query<HandleResult>> {
         let gh_secret = get_secret::<GithubSecret>(&state.clone())?;
-        let mut releases_map = HashMap::with_capacity(self.state.crates.len());
-        for cr in self.state.crates.iter() {
-            let url = cr.repository.clone();
-            let releases = fetch_releases(gh_secret.clone(), &url)?;
-            releases_map.insert(cr.name.clone(), releases);
+        let mut release_info = HashMap::with_capacity(self.state.crates.len());
+        for chunk in self.state.crates.chunks(4) {
+            let batch = thread::scope(|scope| {
+                let mut handles = Vec::with_capacity(chunk.len());
+
+                for crate_info in chunk {
+                    let new_arc = gh_secret.clone();
+                    handles
+                        .push(scope.spawn(move || fetch_releases(new_arc, &crate_info.repository)));
+                }
+                let mut batch = HashMap::<String, Vec<ReleaseData>>::with_capacity(chunk.len());
+                for (handle, crate_info) in handles.into_iter().zip(chunk) {
+                    batch
+                        .entry(crate_info.name.clone())
+                        .or_default()
+                        .extend(handle.join().unwrap()?)
+                }
+
+                Ok::<HashMap<String, Vec<ReleaseData>>, AppError>(batch)
+            })?;
+
+            for (k, v) in batch {
+                release_info.insert(k, v);
+            }
         }
 
         let mut result = HashMap::with_capacity(self.state.crates.len());
-        for (name, releases) in releases_map {
+        for (name, releases) in release_info {
             let (first, last) = (releases.first().unwrap(), releases.last().unwrap());
             let mut body = last.version.to_string() + " - " + &first.version.to_string();
             body.push('\n');
